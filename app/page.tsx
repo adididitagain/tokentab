@@ -34,7 +34,45 @@ type CostBreakdown = {
   longContext: boolean;
 };
 
+type UsageRow = {
+  project: string;
+  provider: Provider;
+  model: PricingModel;
+  requests: number;
+  inputTokens: number;
+  cachedTokens: number;
+  outputTokens: number;
+  billing: BillingMode;
+  reportedCost: number | null;
+};
+
+type UsageAnalysis = {
+  projects: Array<{
+    name: string;
+    models: string[];
+    requests: number;
+    currentSpend: number;
+    bestModel: PricingModel | null;
+    bestCost: number;
+    savings: number;
+  }>;
+  providerSpend: Array<{ provider: Provider; spend: number }>;
+  totalSpend: number;
+  totalRequests: number;
+  totalSavings: number;
+  reportedRows: number;
+};
+
 const models = pricingData.models as PricingModel[];
+
+const usageTemplate = `project,provider,model,requests,input_tokens,cached_tokens,output_tokens,billing,cost_usd
+Support copilot,openai,gpt-5.6-terra,82000,1476000000,656000000,164000000,standard,
+Docs search,anthropic,claude-sonnet-5,28000,364000000,112000000,56000000,standard,`;
+
+const demoUsage = `project,provider,model,requests,input_tokens,cached_tokens,output_tokens,billing,cost_usd
+Support copilot,openai,gpt-5.6-terra,82000,1476000000,656000000,164000000,standard,4712.44
+Docs search,anthropic,claude-sonnet-5,28000,364000000,112000000,56000000,standard,1086.40
+Batch enrichment,google,gemini-3.5-flash,140000,1260000000,420000000,112000000,batch,1165.50`;
 
 const providerMeta: Record<
   Provider,
@@ -112,6 +150,249 @@ function calculateCost(
   };
 }
 
+function calculateUsageCost(model: PricingModel, row: UsageRow) {
+  const requests = Math.max(1, row.requests);
+  const averageInput = row.inputTokens / requests;
+  const averageOutput = row.outputTokens / requests;
+  const longContext =
+    Boolean(model.longContext) &&
+    averageInput > (model.longContext?.threshold ?? Infinity);
+  const inputMultiplier = longContext
+    ? (model.longContext?.inputMultiplier ?? 1)
+    : 1;
+  const outputMultiplier = longContext
+    ? (model.longContext?.outputMultiplier ?? 1)
+    : 1;
+  const billingMultiplier = row.billing === "batch" && model.batch ? 0.5 : 1;
+  const cached = Math.min(row.cachedTokens, row.inputTokens);
+
+  return (
+    (((row.inputTokens - cached) / 1_000_000) *
+      model.input *
+      inputMultiplier +
+      (cached / 1_000_000) * model.cachedInput * inputMultiplier +
+      (row.outputTokens / 1_000_000) *
+        model.output *
+        outputMultiplier) *
+    billingMultiplier
+  );
+}
+
+function parseCsvRows(text: string) {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let value = "";
+  let quoted = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted) {
+      if (character === '"' && text[index + 1] === '"') {
+        value += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        value += character;
+      }
+    } else if (character === '"') {
+      quoted = true;
+    } else if (character === ",") {
+      row.push(value.trim());
+      value = "";
+    } else if (character === "\n") {
+      row.push(value.trim());
+      if (row.some(Boolean)) rows.push(row);
+      row = [];
+      value = "";
+    } else if (character !== "\r") {
+      value += character;
+    }
+  }
+
+  if (quoted) throw new Error("The CSV contains an unclosed quote.");
+  row.push(value.trim());
+  if (row.some(Boolean)) rows.push(row);
+  return rows;
+}
+
+function normalizeHeader(value: string) {
+  return value
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+}
+
+function parseUsageCsv(text: string) {
+  const errors: string[] = [];
+  let rawRows: string[][];
+
+  try {
+    rawRows = parseCsvRows(text);
+  } catch (error) {
+    return {
+      rows: [] as UsageRow[],
+      errors: [error instanceof Error ? error.message : "Could not read CSV."],
+    };
+  }
+
+  if (rawRows.length < 2) {
+    return { rows: [] as UsageRow[], errors: ["Add a header and at least one usage row."] };
+  }
+
+  const headers = rawRows[0].map(normalizeHeader);
+  const column = (...aliases: string[]) =>
+    aliases.map((alias) => headers.indexOf(alias)).find((index) => index >= 0) ?? -1;
+  const columns = {
+    project: column("project", "project_name", "workspace"),
+    provider: column("provider"),
+    model: column("model", "model_id"),
+    requests: column("requests", "request_count", "calls"),
+    input: column("input_tokens", "prompt_tokens", "input"),
+    cached: column("cached_tokens", "cache_read_tokens", "cached"),
+    output: column("output_tokens", "completion_tokens", "output"),
+    billing: column("billing", "processing"),
+    cost: column("cost_usd", "reported_cost", "cost"),
+  };
+
+  const missing = [
+    ["model", columns.model],
+    ["requests", columns.requests],
+    ["input_tokens", columns.input],
+    ["output_tokens", columns.output],
+  ]
+    .filter(([, index]) => Number(index) < 0)
+    .map(([label]) => label);
+
+  if (missing.length) {
+    return {
+      rows: [] as UsageRow[],
+      errors: [`Missing required column${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}.`],
+    };
+  }
+
+  const parseNumber = (value: string | undefined) =>
+    Number(String(value ?? "").replace(/[$,\s]/g, ""));
+
+  const rows = rawRows.slice(1).flatMap((values, index) => {
+    const line = index + 2;
+    const modelId = values[columns.model]?.trim();
+    const model = models.find((candidate) => candidate.id === modelId);
+    if (!model) {
+      errors.push(`Row ${line}: unknown model “${modelId || "blank"}”.`);
+      return [];
+    }
+
+    const requestCount = parseNumber(values[columns.requests]);
+    const input = parseNumber(values[columns.input]);
+    const cached = columns.cached >= 0 ? parseNumber(values[columns.cached]) : 0;
+    const output = parseNumber(values[columns.output]);
+    if (
+      !Number.isFinite(requestCount) ||
+      requestCount <= 0 ||
+      !Number.isFinite(input) ||
+      input < 0 ||
+      !Number.isFinite(cached) ||
+      cached < 0 ||
+      !Number.isFinite(output) ||
+      output < 0
+    ) {
+      errors.push(`Row ${line}: token totals and requests must be valid positive numbers.`);
+      return [];
+    }
+
+    const providerValue = values[columns.provider]?.trim().toLowerCase();
+    if (providerValue && providerValue !== model.provider) {
+      errors.push(`Row ${line}: provider does not match ${model.id}; catalog provider used.`);
+    }
+    const billingValue = values[columns.billing]?.trim().toLowerCase();
+    const reportedCostValue = columns.cost >= 0 ? values[columns.cost]?.trim() : "";
+    const reportedCost = reportedCostValue ? parseNumber(reportedCostValue) : NaN;
+
+    return [
+      {
+        project: values[columns.project]?.trim() || "Unassigned",
+        provider: model.provider,
+        model,
+        requests: Math.round(requestCount),
+        inputTokens: input,
+        cachedTokens: Math.min(cached, input),
+        outputTokens: output,
+        billing: billingValue === "batch" ? "batch" : "standard",
+        reportedCost:
+          Number.isFinite(reportedCost) && reportedCost >= 0 ? reportedCost : null,
+      } satisfies UsageRow,
+    ];
+  });
+
+  return { rows, errors };
+}
+
+function analyzeUsage(rows: UsageRow[]): UsageAnalysis {
+  const grouped = new Map<string, UsageRow[]>();
+  rows.forEach((row) => {
+    grouped.set(row.project, [...(grouped.get(row.project) ?? []), row]);
+  });
+
+  const projects = [...grouped.entries()]
+    .map(([name, projectRows]) => {
+      const currentSpend = projectRows.reduce(
+        (total, row) => total + (row.reportedCost ?? calculateUsageCost(row.model, row)),
+        0,
+      );
+      const candidates = models
+        .filter((model) =>
+          projectRows.every((row) => {
+            const averageInput = row.inputTokens / row.requests;
+            const averageOutput = row.outputTokens / row.requests;
+            return averageInput + averageOutput <= model.context && averageOutput <= model.maxOutput;
+          }),
+        )
+        .map((model) => ({
+          model,
+          cost: projectRows.reduce(
+            (total, row) => total + calculateUsageCost(model, row),
+            0,
+          ),
+        }))
+        .sort((left, right) => left.cost - right.cost);
+      const best = candidates[0] ?? null;
+
+      return {
+        name,
+        models: [...new Set(projectRows.map((row) => row.model.name))],
+        requests: projectRows.reduce((total, row) => total + row.requests, 0),
+        currentSpend,
+        bestModel: best?.model ?? null,
+        bestCost: best?.cost ?? currentSpend,
+        savings: Math.max(0, currentSpend - (best?.cost ?? currentSpend)),
+      };
+    })
+    .sort((left, right) => right.currentSpend - left.currentSpend);
+
+  const providerSpend = (["openai", "anthropic", "google"] as Provider[])
+    .map((provider) => ({
+      provider,
+      spend: rows
+        .filter((row) => row.provider === provider)
+        .reduce(
+          (total, row) => total + (row.reportedCost ?? calculateUsageCost(row.model, row)),
+          0,
+        ),
+    }))
+    .filter((item) => item.spend > 0);
+
+  return {
+    projects,
+    providerSpend,
+    totalSpend: projects.reduce((total, project) => total + project.currentSpend, 0),
+    totalRequests: projects.reduce((total, project) => total + project.requests, 0),
+    totalSavings: projects.reduce((total, project) => total + project.savings, 0),
+    reportedRows: rows.filter((row) => row.reportedCost !== null).length,
+  };
+}
+
 function formatMoney(value: number, compact = false) {
   if (!Number.isFinite(value)) return "$0.00";
   if (value === 0) return "$0.00";
@@ -177,6 +458,8 @@ export default function Home() {
   const [providerFilter, setProviderFilter] = useState<Provider | "all">("all");
   const [copied, setCopied] = useState<"url" | "cli" | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [usageCsv, setUsageCsv] = useState(demoUsage);
+  const [usageSource, setUsageSource] = useState("Demo workspace");
 
   const selectedModel =
     models.find((model) => model.id === modelId) ?? models[0];
@@ -231,6 +514,11 @@ export default function Home() {
   );
 
   const cliCommand = `npx tokentab calculate --model ${selectedModel.id} --input ${inputTokens} --cached ${cachedTokens} --output ${outputTokens} --requests ${requests}${billing === "batch" ? " --batch" : ""}`;
+  const parsedUsage = useMemo(() => parseUsageCsv(usageCsv), [usageCsv]);
+  const usageAnalysis = useMemo(
+    () => analyzeUsage(parsedUsage.rows),
+    [parsedUsage.rows],
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -280,10 +568,30 @@ export default function Home() {
     window.setTimeout(() => setCopied(null), 1600);
   }
 
+  async function importUsageFile(file: File | undefined) {
+    if (!file) return;
+    setUsageCsv(await file.text());
+    setUsageSource(file.name);
+  }
+
+  function downloadUsageTemplate() {
+    const blob = new Blob([usageTemplate], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "tokentab-usage-template.csv";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   const maxBreakdown = Math.max(
     breakdown.input,
     breakdown.cached,
     breakdown.output,
+    0.0001,
+  );
+  const maxProviderSpend = Math.max(
+    ...usageAnalysis.providerSpend.map((item) => item.spend),
     0.0001,
   );
 
@@ -296,12 +604,12 @@ export default function Home() {
         </a>
         <nav aria-label="Primary navigation">
           <a href="#compare">Compare</a>
+          <a href="#optimizer">Optimize</a>
           <a href="#cli">CLI</a>
-          <a href="#method">Method</a>
         </nav>
-        <a className="header-cta" href="#cli">
-          <span>Open source</span>
-          <b>MIT</b>
+        <a className="header-cta" href="#optimizer">
+          <span>Analyze usage</span>
+          <b>Local</b>
         </a>
       </header>
 
@@ -322,13 +630,12 @@ export default function Home() {
           </div>
           <div className="hero-copy">
             <p>
-              A fast, honest LLM cost calculator for OpenAI, Anthropic, and
-              Google. Cache reads, batch discounts, and long-context pricing
-              included.
+              Plan the bill, import real usage, and find cheaper model options
+              across OpenAI, Anthropic, and Google.
             </p>
             <div className="hero-proof">
               <span>No signup</span>
-              <span>No tracking</span>
+              <span>Local-only imports</span>
               <span>USD list prices</span>
             </div>
           </div>
@@ -621,9 +928,192 @@ export default function Home() {
         </p>
       </section>
 
+      <section className="optimizer-section" id="optimizer">
+        <div className="section-heading optimizer-heading">
+          <div>
+            <span className="step-number">03</span>
+            <h2>Your usage. Better options.</h2>
+          </div>
+          <p>
+            Combine providers, attribute spend by project, and see the lowest
+            list-price model that fits the same token workload.
+          </p>
+        </div>
+
+        <div className="optimizer-shell">
+          <div className="usage-import">
+            <div className="optimizer-kicker">
+              <span>Usage import</span>
+              <b>Runs in your browser</b>
+            </div>
+            <h3>Drop in one clean CSV.</h3>
+            <p>
+              One row per project and model. Token totals can come from any
+              provider export; an optional reported cost becomes the baseline.
+            </p>
+
+            <div className="usage-actions">
+              <label className="usage-upload" htmlFor="usage-file">
+                Import usage CSV <span>↑</span>
+              </label>
+              <input
+                className="visually-hidden"
+                id="usage-file"
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(event) => {
+                  void importUsageFile(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+              <button type="button" onClick={downloadUsageTemplate}>
+                Download template
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUsageCsv(demoUsage);
+                  setUsageSource("Demo workspace");
+                }}
+              >
+                Load demo
+              </button>
+            </div>
+
+            <div className="schema-line">
+              <span>Required</span>
+              <code>model · requests · input_tokens · output_tokens</code>
+            </div>
+            <div className="privacy-note">
+              <span>◎</span>
+              <p>
+                <b>Private by design.</b> The file is parsed locally and never
+                uploaded to TokenTab.
+              </p>
+            </div>
+
+            <div className="import-status" aria-live="polite">
+              <span>{usageSource}</span>
+              <b>
+                {parsedUsage.rows.length} valid row
+                {parsedUsage.rows.length === 1 ? "" : "s"}
+              </b>
+            </div>
+            {parsedUsage.errors.length > 0 && (
+              <ul className="import-errors">
+                {parsedUsage.errors.slice(0, 3).map((error) => (
+                  <li key={error}>{error}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="usage-results" aria-live="polite">
+            <div className="results-topline">
+              <span>Cross-provider snapshot</span>
+              <span>
+                {usageAnalysis.reportedRows > 0 ? "Reported + modeled" : "Modeled"} USD
+              </span>
+            </div>
+            <div className="usage-metrics">
+              <article>
+                <span>Current spend</span>
+                <strong>{formatMoney(usageAnalysis.totalSpend, true)}</strong>
+                <small>for imported period</small>
+              </article>
+              <article>
+                <span>Potential savings</span>
+                <strong>{formatMoney(usageAnalysis.totalSavings, true)}</strong>
+                <small>price-only alternatives</small>
+              </article>
+              <article>
+                <span>API requests</span>
+                <strong>{compactNumber.format(usageAnalysis.totalRequests)}</strong>
+                <small>across {usageAnalysis.projects.length} projects</small>
+              </article>
+            </div>
+
+            <div className="provider-ledger">
+              <div className="ledger-heading">
+                <span>Spend by provider</span>
+                <span>One view / all vendors</span>
+              </div>
+              {usageAnalysis.providerSpend.length ? (
+                usageAnalysis.providerSpend.map((item) => (
+                  <div className="provider-ledger-row" key={item.provider}>
+                    <span
+                      className={`provider-mark ${providerMeta[item.provider].className}`}
+                    >
+                      {providerMeta[item.provider].mark}
+                    </span>
+                    <b>{providerMeta[item.provider].label}</b>
+                    <span className="ledger-track">
+                      <span
+                        style={{ width: `${(item.spend / maxProviderSpend) * 100}%` }}
+                      />
+                    </span>
+                    <strong>{formatMoney(item.spend, true)}</strong>
+                  </div>
+                ))
+              ) : (
+                <p className="empty-results">Import a valid CSV to analyze usage.</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {usageAnalysis.projects.length > 0 && (
+          <div className="optimizer-table-wrap">
+            <table className="optimizer-table">
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Current model</th>
+                  <th>Requests</th>
+                  <th>Current spend</th>
+                  <th>Lowest compatible price</th>
+                  <th>Potential saving</th>
+                </tr>
+              </thead>
+              <tbody>
+                {usageAnalysis.projects.map((project) => (
+                  <tr key={project.name}>
+                    <td>
+                      <div className="project-name">
+                        <b>{project.name}</b>
+                        <small>{project.models.length} model{project.models.length === 1 ? "" : "s"}</small>
+                      </div>
+                    </td>
+                    <td>{project.models.join(", ")}</td>
+                    <td>{wholeNumber.format(project.requests)}</td>
+                    <td><strong>{formatMoney(project.currentSpend, true)}</strong></td>
+                    <td>
+                      <div className="alternative-model">
+                        <b>{project.bestModel?.name ?? "No compatible model"}</b>
+                        <small>{formatMoney(project.bestCost, true)}</small>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="saving-pill">
+                        Save {formatMoney(project.savings, true)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="optimizer-footnote">
+          Price comparison preserves each row’s request volume, cache usage,
+          batch mode, and context requirements. Model quality is intentionally
+          not treated as equivalent—benchmark before switching.
+        </p>
+      </section>
+
       <section className="cli-section" id="cli">
         <div className="cli-copy">
-          <span className="step-number inverted">03</span>
+          <span className="step-number inverted">04</span>
           <h2>
             Same math.
             <br />
@@ -674,8 +1164,7 @@ export default function Home() {
               </span>
             </div>
             <p className="terminal-next">
-              <span className="prompt">$</span> npx tokentab compare --input{" "}
-              {inputTokens} --output {outputTokens}
+              <span className="prompt">$</span> tokentab analyze --file usage.csv
             </p>
           </div>
         </div>
@@ -684,7 +1173,7 @@ export default function Home() {
       <section className="method-section" id="method">
         <div className="section-heading">
           <div>
-            <span className="step-number">04</span>
+            <span className="step-number">05</span>
             <h2>Pricing you can audit.</h2>
           </div>
           <p>
@@ -718,6 +1207,7 @@ export default function Home() {
               <li>50% batch processing</li>
               <li>Long-context thresholds</li>
               <li>Shareable scenario URLs</li>
+              <li>Local usage optimization</li>
             </ul>
           </article>
         </div>
@@ -735,6 +1225,7 @@ export default function Home() {
         </p>
         <div>
           <a href="#top">Calculator ↑</a>
+          <a href="#optimizer">Optimize</a>
           <a href="#cli">CLI</a>
           <a href="#method">Sources</a>
         </div>

@@ -67,3 +67,15 @@ test("compares and sorts by total", async () => {
   assert.equal(results[0].model, "gemini-3.5-flash-lite");
   assert.ok(results[0].monthly <= results[1].monthly);
 });
+
+test("analyzes cross-provider usage and recommends alternatives", async () => {
+  const fixture = new URL("../examples/usage.csv", import.meta.url);
+  const output = await run(["analyze", "--file", fixture.pathname, "--json"]);
+  const result = JSON.parse(output);
+
+  assert.equal(result.rows, 3);
+  assert.equal(result.projects.length, 3);
+  assert.equal(result.currentSpend, 6964.34);
+  assert.ok(result.potentialSavings > 0);
+  assert.ok(result.projects.every((project) => project.bestAlternative));
+});

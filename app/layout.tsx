@@ -35,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "TokenTab — LLM API Cost Calculator",
     description:
-      "Compare current OpenAI, Anthropic, and Google model costs with cache, batch, and long-context pricing built in.",
+      "Plan LLM costs, analyze real cross-provider usage locally, and find lower-cost model options across OpenAI, Anthropic, and Google.",
     icons: {
       icon: "/favicon.png",
       shortcut: "/favicon.png",
@@ -43,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title: "TokenTab — Know the bill before the deploy",
       description:
-        "A fast, accurate LLM API cost calculator for OpenAI, Anthropic, and Google.",
+        "Plan costs, analyze real usage locally, and compare alternatives across OpenAI, Anthropic, and Google.",
       type: "website",
       images: [{ url: socialImage, width: 1731, height: 909 }],
     },
@@ -51,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title: "TokenTab — Know the bill before the deploy",
       description:
-        "A fast, accurate LLM API cost calculator for OpenAI, Anthropic, and Google.",
+        "Plan costs, analyze real usage locally, and compare alternatives across OpenAI, Anthropic, and Google.",
       images: [socialImage],
     },
   };

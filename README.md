@@ -13,6 +13,8 @@ by the same versioned pricing file.
 - Batch API discounts
 - Long-context thresholds that automatically change the rate
 - Monthly workload comparison across every included model
+- Local cross-provider usage CSV analysis
+- Spend attribution and price-only alternative recommendations
 - Shareable calculator URLs
 - JSON output for CI, budget gates, and shell scripts
 - No account, analytics, or API key
@@ -54,6 +56,25 @@ tokentab calculate \
 ```
 
 Use `--batch` to apply eligible asynchronous batch rates.
+
+Analyze real usage from multiple providers:
+
+```bash
+tokentab analyze --file examples/usage.csv
+tokentab analyze --file examples/usage.csv --json
+```
+
+The CSV uses one aggregate row per project and model:
+
+```text
+project,provider,model,requests,input_tokens,cached_tokens,output_tokens,billing,cost_usd
+```
+
+`cost_usd` is optional. When present it is used as the current-spend baseline;
+otherwise TokenTab models current spend from its pricing catalog. Imports are
+processed locally. Alternative recommendations preserve request volume, cache
+usage, batch mode, and context requirements, but intentionally make no claim
+that model quality is equivalent.
 
 ## Web app
 

@@ -1,0 +1,4 @@
+project,provider,model,requests,input_tokens,cached_tokens,output_tokens,billing,cost_usd
+Support copilot,openai,gpt-5.6-terra,82000,1476000000,656000000,164000000,standard,4712.44
+Docs search,anthropic,claude-sonnet-5,28000,364000000,112000000,56000000,standard,1086.40
+Batch enrichment,google,gemini-3.5-flash,140000,1260000000,420000000,112000000,batch,1165.50
