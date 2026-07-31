@@ -1,0 +1,66 @@
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import { headers } from "next/headers";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export async function generateMetadata(): Promise<Metadata> {
+  const requestHeaders = await headers();
+  const host =
+    requestHeaders.get("x-forwarded-host") ??
+    requestHeaders.get("host") ??
+    "localhost:3000";
+  const protocol =
+    requestHeaders.get("x-forwarded-proto") ??
+    (host.startsWith("localhost") ? "http" : "https");
+  const socialImage = `${protocol}://${host}/og.png`;
+
+  return {
+    title: "TokenTab — LLM API Cost Calculator",
+    description:
+      "Compare current OpenAI, Anthropic, and Google model costs with cache, batch, and long-context pricing built in.",
+    icons: {
+      icon: "/favicon.png",
+      shortcut: "/favicon.png",
+    },
+    openGraph: {
+      title: "TokenTab — Know the bill before the deploy",
+      description:
+        "A fast, accurate LLM API cost calculator for OpenAI, Anthropic, and Google.",
+      type: "website",
+      images: [{ url: socialImage, width: 1731, height: 909 }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "TokenTab — Know the bill before the deploy",
+      description:
+        "A fast, accurate LLM API cost calculator for OpenAI, Anthropic, and Google.",
+      images: [socialImage],
+    },
+  };
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en">
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
+        {children}
+      </body>
+    </html>
+  );
+}
