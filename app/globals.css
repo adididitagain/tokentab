@@ -9,8 +9,9 @@
   --blue: #3769ff;
   --muted: #726f67;
   --line: rgba(17, 17, 15, 0.19);
+  --display: var(--font-anybody), Impact, sans-serif;
   --mono: var(--font-ibm-plex-mono), "SFMono-Regular", Consolas, monospace;
-  --sans: var(--font-instrument-sans), "Helvetica Neue", Arial, sans-serif;
+  --sans: var(--font-geist-sans), "Helvetica Neue", Arial, sans-serif;
 }
 
 * {
@@ -68,6 +69,15 @@ main {
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.04em;
+}
+
+.brand > span:last-child {
+  font-family: var(--display);
+  font-variation-settings:
+    "wdth" 125,
+    "wght" 800;
+  text-transform: uppercase;
+  letter-spacing: -0.055em;
 }
 
 .brand-mark {
@@ -188,10 +198,15 @@ footer div a:hover::after {
 .hero h1 {
   margin: 0;
   max-width: 1000px;
-  font-size: clamp(64px, 7.5vw, 128px);
-  font-weight: 700;
-  line-height: 0.84;
-  letter-spacing: -0.078em;
+  font-family: var(--display);
+  font-size: clamp(56px, 5.8vw, 96px);
+  font-weight: 800;
+  font-variation-settings:
+    "wdth" 115,
+    "wght" 800;
+  line-height: 0.82;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
 }
 
 .hero h1 em {
@@ -1216,8 +1231,11 @@ footer > div {
   }
 
   .hero h1 {
-    font-size: clamp(54px, 18vw, 82px);
-    line-height: 0.86;
+    font-size: clamp(48px, 14vw, 68px);
+    font-variation-settings:
+      "wdth" 108,
+      "wght" 800;
+    line-height: 0.84;
   }
 
   .hero-copy p {

@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
+import { Anybody, Geist, IBM_Plex_Mono } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
 
-const instrumentSans = Instrument_Sans({
-  variable: "--font-instrument-sans",
+const anybody = Anybody({
+  variable: "--font-anybody",
   weight: "variable",
+  axes: ["wdth"],
+  subsets: ["latin"],
+});
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
   subsets: ["latin"],
 });
 
@@ -59,7 +65,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${instrumentSans.variable} ${ibmPlexMono.variable} antialiased`}
+        className={`${anybody.variable} ${geistSans.variable} ${ibmPlexMono.variable} antialiased`}
       >
         {children}
       </body>
