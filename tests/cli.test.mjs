@@ -4,15 +4,17 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
-const cli = new URL("../bin/tokentab.mjs", import.meta.url);
+const cli = fileURLToPath(new URL("../bin/tokentab.mjs", import.meta.url));
 
 async function run(args, env = {}) {
-  const { stdout } = await exec(process.execPath, [cli.pathname, ...args], {
+  const { stdout } = await exec(process.execPath, [cli, ...args], {
     env: { ...process.env, ...env },
+    maxBuffer: 10 * 1024 * 1024,
   });
   return stdout;
 }
@@ -76,7 +78,7 @@ test("compares and sorts by total", async () => {
 
 test("analyzes cross-provider usage and recommends alternatives", async () => {
   const fixture = new URL("../examples/usage.csv", import.meta.url);
-  const output = await run(["analyze", "--file", fixture.pathname, "--json"]);
+  const output = await run(["analyze", "--file", fileURLToPath(fixture), "--json"]);
   const result = JSON.parse(output);
 
   assert.equal(result.rows, 3);
