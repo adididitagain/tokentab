@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { appendFile, readFile, writeFile, mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { join } from "node:path";
 const dataUrl = new URL("../data/pricing.json", import.meta.url);
 const pricing = JSON.parse(await readFile(dataUrl, "utf8"));
 const models = pricing.models;
+const version = "1.0.0";
 const dashboardDir = new URL("../public/dashboard/", import.meta.url);
 const appHome = process.env.TOKENTAB_HOME || join(homedir(), ".tokentab");
 const stateFile = join(appHome, "state.json");
@@ -19,6 +20,12 @@ function parseNumber(value, label) {
     throw new Error(`${label} must be a positive number`);
   }
   return Math.round(parsed);
+}
+
+function parseLabel(value, label, fallback = "", maxLength = 160) {
+  const parsed = String(value ?? "").trim() || fallback;
+  if (parsed.length > maxLength) throw new Error(`${label} must be ${maxLength} characters or fewer`);
+  return parsed;
 }
 
 function parseArgs(argv) {
@@ -43,7 +50,8 @@ function parseArgs(argv) {
       key === "success" ||
       key === "failed" ||
       key === "tests-passed" ||
-      key === "tests-failed"
+      key === "tests-failed" ||
+      key === "allow-provider-data"
     ) {
       flags[key] = true;
       continue;
@@ -390,11 +398,12 @@ function normalizeEvent(input, source = "local") {
   if (rawContentFields.length) {
     throw new Error(`Raw content is not accepted (${rawContentFields.join(", ")}). Send metadata only.`);
   }
-  const model = models.find((candidate) => candidate.id === input.model);
+  const requestedModel = parseLabel(input.model, "model", "", 128);
+  const model = models.find((candidate) => candidate.id === requestedModel);
   const reported = Number(input.cost_usd ?? input.reportedCost);
-  const customProvider = String(input.provider ?? "").trim().toLowerCase();
-  if (!model && (!customProvider || !Number.isFinite(reported) || reported < 0)) {
-    throw new Error(`Unknown model "${input.model ?? ""}". Custom models require provider and cost_usd.`);
+  const customProvider = parseLabel(input.provider, "provider", "", 64).toLowerCase();
+  if (!model && (!customProvider || !requestedModel)) {
+    throw new Error(`Unknown model "${input.model ?? ""}". Custom models require a provider.`);
   }
   const requests = parseNumber(input.requests ?? 1, "requests");
   if (requests < 1) throw new Error("requests must be at least 1");
@@ -407,10 +416,11 @@ function normalizeEvent(input, source = "local") {
   const timestamp = new Date(input.timestamp ?? Date.now());
   if (Number.isNaN(timestamp.getTime())) throw new Error("timestamp must be a valid date");
   const hasOutcome = [
-    "task", "taskId", "tasks", "success", "successes", "failed", "attempts",
+    "tasks", "success", "successes", "failed", "attempts",
     "duration_ms", "durationMs", "quality", "qualityScore", "tests_passed", "testsPassed",
   ].some((field) => input[field] !== undefined);
   let outcome = null;
+  const taskId = parseLabel(input.task ?? input.taskId, "task", "", 160) || null;
   if (hasOutcome) {
     const tasks = parseNumber(input.tasks ?? 1, "tasks");
     if (tasks < 1) throw new Error("tasks must be at least 1 when recording an outcome");
@@ -432,7 +442,7 @@ function normalizeEvent(input, source = "local") {
     if (qualityScore !== null && qualityScore > 100) throw new Error("quality must be between 0 and 100");
     const testsValue = input.tests_passed ?? input.testsPassed;
     outcome = {
-      taskId: String(input.task ?? input.taskId ?? "").trim() || null,
+      taskId,
       tasks,
       successes,
       attempts,
@@ -449,14 +459,15 @@ function normalizeEvent(input, source = "local") {
     id: input.id ?? `${source}-${timestamp.getTime()}-${Math.random().toString(36).slice(2, 9)}`,
     timestamp: timestamp.toISOString(),
     provider: model?.provider ?? customProvider,
-    model: model?.id ?? String(input.model).trim(),
-    project: String(input.project ?? "Unassigned").trim() || "Unassigned",
+    model: model?.id ?? requestedModel,
+    project: parseLabel(input.project, "project", "Unassigned"),
     requests,
     inputTokens,
     cachedTokens,
     outputTokens,
     batch: Boolean(input.batch),
     reportedCost: Number.isFinite(reported) && reported >= 0 ? reported : null,
+    taskId,
     outcome,
     source,
   };
@@ -473,16 +484,19 @@ function eventCost(event, candidateModel) {
 
 function outcomeMetrics(rows) {
   const tracked = rows.filter((event) => event.outcome);
+  const trackedTaskIds = new Set(tracked.map((event) => event.taskId ?? event.outcome.taskId).filter(Boolean));
   const tasks = tracked.reduce((sum, event) => sum + event.outcome.tasks, 0);
   const successes = tracked.reduce((sum, event) => sum + event.outcome.successes, 0);
   const attempts = tracked.reduce((sum, event) => sum + event.outcome.attempts, 0);
   const totalDurationMs = tracked.reduce((sum, event) => sum + event.outcome.durationMs, 0);
-  const trackedSpend = tracked.reduce((sum, event) => sum + eventCost(event), 0);
+  const trackedSpend = rows
+    .filter((event) => event.outcome || trackedTaskIds.has(event.taskId))
+    .reduce((sum, event) => sum + eventCost(event), 0);
   const qualityRows = tracked.filter((event) => event.outcome.qualityScore !== null);
   const qualityWeight = qualityRows.reduce((sum, event) => sum + event.outcome.tasks, 0);
   const tests = tracked.filter((event) => event.outcome.testsPassed !== null);
   const testedTasks = tests.reduce((sum, event) => sum + event.outcome.tasks, 0);
-  const pairedTaskIds = [...new Set(tracked.map((event) => event.outcome.taskId).filter(Boolean))];
+  const pairedTaskIds = [...new Set(tracked.map((event) => event.taskId ?? event.outcome.taskId).filter(Boolean))];
   return {
     tasks,
     successes,
@@ -501,14 +515,42 @@ function outcomeMetrics(rows) {
   };
 }
 
+function pairedOutcomeStats(currentRows, alternativeRows) {
+  const mapOutcomes = (rows) => new Map(rows
+    .filter((event) => event.outcome && (event.taskId ?? event.outcome.taskId))
+    .map((event) => [
+      event.taskId ?? event.outcome.taskId,
+      event.outcome.successes / Math.max(1, event.outcome.tasks),
+    ]));
+  const current = mapOutcomes(currentRows);
+  const alternative = mapOutcomes(alternativeRows);
+  const taskIds = [...current.keys()].filter((taskId) => alternative.has(taskId));
+  const differences = taskIds.map((taskId) => alternative.get(taskId) - current.get(taskId));
+  const mean = differences.length ? differences.reduce((sum, value) => sum + value, 0) / differences.length : null;
+  const squaredDeviation = differences.length > 1
+    ? differences.reduce((sum, value) => sum + (value - mean) ** 2, 0)
+    : null;
+  // A small continuity correction keeps an all-agreeing sample from claiming zero uncertainty.
+  const margin = squaredDeviation === null
+    ? null
+    : 1.96 * Math.sqrt(squaredDeviation + 0.5) / differences.length;
+  return {
+    pairedTasks: taskIds.length,
+    currentSuccessRate: taskIds.length ? taskIds.reduce((sum, taskId) => sum + current.get(taskId), 0) / taskIds.length * 100 : null,
+    alternativeSuccessRate: taskIds.length ? taskIds.reduce((sum, taskId) => sum + alternative.get(taskId), 0) / taskIds.length * 100 : null,
+    difference: mean === null ? null : mean * 100,
+    lowerDifference: margin === null ? null : (mean - margin) * 100,
+    upperDifference: margin === null ? null : (mean + margin) * 100,
+  };
+}
+
 function buildDashboard(state) {
   const now = new Date();
   const start = new Date(now);
   start.setUTCDate(start.getUTCDate() - 29);
   start.setUTCHours(0, 0, 0, 0);
   const events = state.events
-    .filter((event) => new Date(event.timestamp) >= start)
-    .filter((event) => models.some((model) => model.id === event.model) || Number.isFinite(event.reportedCost));
+    .filter((event) => new Date(event.timestamp) >= start);
 
   const providerTotals = new Map([["openai", 0], ["anthropic", 0], ["google", 0]]);
   const projectGroups = new Map();
@@ -563,21 +605,32 @@ function buildDashboard(state) {
     const alternativeEfficiency = best
       ? outcomeMetrics(rows.filter((event) => event.model === best.model.id))
       : outcomeMetrics([]);
-    const pairedTasks = best
-      ? currentEfficiency.pairedTaskIds.filter((taskId) => alternativeEfficiency.pairedTaskIds.includes(taskId)).length
-      : 0;
+    const paired = best
+      ? pairedOutcomeStats(
+        rows.filter((event) => event.model === primaryModelId),
+        rows.filter((event) => event.model === best.model.id),
+      )
+      : pairedOutcomeStats([], []);
+    const pairedTasks = paired.pairedTasks;
     const priceSavings = Math.max(0, spend - (best?.cost ?? spend));
-    const qualityFloor = currentEfficiency.successRate === null
+    const tolerance = Math.max(0, Number(process.env.TOKENTAB_QUALITY_TOLERANCE ?? 5));
+    const minObserved = Math.max(3, Number(process.env.TOKENTAB_MIN_OBSERVED_TASKS ?? 10));
+    const minVerified = Math.max(minObserved, Number(process.env.TOKENTAB_MIN_VERIFIED_TASKS ?? 30));
+    const qualityFloor = paired.currentSuccessRate === null
       ? null
-      : Math.max(0, currentEfficiency.successRate - 5);
+      : Math.max(0, paired.currentSuccessRate - tolerance);
     let recommendationStatus = priceSavings > 0 ? "price_only" : "current_best";
     if (priceSavings > 0 && currentEfficiency.tasks > 0) recommendationStatus = "needs_eval";
-    if (priceSavings > 0 && pairedTasks >= 3 && alternativeEfficiency.successRate !== null) {
-      const successPasses = qualityFloor === null || alternativeEfficiency.successRate >= qualityFloor;
+    if (priceSavings > 0 && pairedTasks >= minObserved && paired.alternativeSuccessRate !== null) {
+      const pointEstimatePasses = paired.difference === null || paired.difference >= -tolerance;
       const testsPass = currentEfficiency.testsPassRate === null
         || (alternativeEfficiency.testsPassRate !== null
           && alternativeEfficiency.testsPassRate >= currentEfficiency.testsPassRate);
-      recommendationStatus = successPasses && testsPass ? "verified" : "rejected";
+      recommendationStatus = pointEstimatePasses && testsPass ? "observed" : "rejected";
+      if (pairedTasks >= minVerified) {
+        const confidencePasses = paired.lowerDifference !== null && paired.lowerDifference >= -tolerance;
+        recommendationStatus = confidencePasses && testsPass ? "verified" : "rejected";
+      }
     }
     return {
       name,
@@ -596,6 +649,12 @@ function buildDashboard(state) {
       recommendationStatus,
       pairedTasks,
       qualityFloor,
+      confidence: {
+        ...paired,
+        tolerance,
+        minObserved,
+        minVerified,
+      },
       efficiency: currentEfficiency,
       alternativeEfficiency,
     };
@@ -611,7 +670,7 @@ function buildDashboard(state) {
 
   return {
     mode: "local",
-    version: "0.3.0",
+    version,
     lastSync: state.lastSync,
     profile: state.profile,
     discovery: discoverProviders(state),
@@ -654,6 +713,223 @@ async function fetchJson(url, options) {
     throw new Error(`${response.status} ${response.statusText}${detail ? `: ${detail.slice(0, 180)}` : ""}`);
   }
   return response.json();
+}
+
+function evalExpectation(testCase) {
+  const expectation = testCase.expect ?? testCase.expected;
+  if (typeof expectation === "string") return { type: "exact", value: expectation };
+  if (!expectation || typeof expectation !== "object") {
+    throw new Error(`Eval case "${testCase.id ?? "unnamed"}" needs an expect rule`);
+  }
+  return expectation;
+}
+
+function scoreEvalOutput(output, expectation) {
+  const actual = String(output ?? "").trim();
+  const type = String(expectation.type ?? "exact").toLowerCase();
+  const expected = String(expectation.value ?? "");
+  const normalize = (value) => expectation.caseSensitive === false
+    ? String(value).trim().toLowerCase()
+    : String(value).trim();
+  if (type === "exact") return normalize(actual) === normalize(expected);
+  if (type === "contains") return normalize(actual).includes(normalize(expected));
+  if (type === "regex") return new RegExp(expected, String(expectation.flags ?? "")).test(actual);
+  if (type === "json-valid") {
+    try {
+      JSON.parse(actual);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  throw new Error(`Unsupported eval expectation type "${type}"`);
+}
+
+async function requestEvalModel(model, input, options = {}) {
+  const maxTokens = Math.max(1, parseNumber(options.maxTokens ?? 1024, "max-tokens"));
+  if (model.provider === "openai") {
+    const key = process.env.OPENAI_API_KEY;
+    if (!key) throw new Error("OPENAI_API_KEY is not set");
+    const base = String(process.env.TOKENTAB_OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
+    const payload = await fetchJson(`${base}/responses`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${key}`,
+        "content-type": "application/json",
+        "user-agent": `TokenTab/${version} (https://github.com/AdityaSBisht/tokentab)`,
+      },
+      body: JSON.stringify({ model: model.id, input, max_output_tokens: maxTokens, store: false }),
+    });
+    const output = payload.output_text ?? (payload.output ?? [])
+      .flatMap((item) => item.content ?? [])
+      .filter((item) => item.type === "output_text" || typeof item.text === "string")
+      .map((item) => item.text ?? "")
+      .join("");
+    return {
+      output,
+      inputTokens: payload.usage?.input_tokens ?? 0,
+      cachedTokens: payload.usage?.input_tokens_details?.cached_tokens ?? 0,
+      outputTokens: payload.usage?.output_tokens ?? 0,
+    };
+  }
+  if (model.provider === "anthropic") {
+    const key = process.env.ANTHROPIC_API_KEY;
+    if (!key) throw new Error("ANTHROPIC_API_KEY is not set");
+    const base = String(process.env.TOKENTAB_ANTHROPIC_BASE_URL ?? "https://api.anthropic.com/v1").replace(/\/$/, "");
+    const payload = await fetchJson(`${base}/messages`, {
+      method: "POST",
+      headers: {
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+        "user-agent": `TokenTab/${version} (https://github.com/AdityaSBisht/tokentab)`,
+      },
+      body: JSON.stringify({
+        model: model.id,
+        max_tokens: maxTokens,
+        messages: [{ role: "user", content: input }],
+      }),
+    });
+    return {
+      output: (payload.content ?? []).filter((item) => item.type === "text").map((item) => item.text ?? "").join(""),
+      inputTokens: (payload.usage?.input_tokens ?? 0) + (payload.usage?.cache_creation_input_tokens ?? 0) + (payload.usage?.cache_read_input_tokens ?? 0),
+      cachedTokens: payload.usage?.cache_read_input_tokens ?? 0,
+      outputTokens: payload.usage?.output_tokens ?? 0,
+    };
+  }
+  if (model.provider === "google") {
+    const key = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
+    if (!key) throw new Error("GEMINI_API_KEY (or GOOGLE_API_KEY) is not set");
+    const base = String(process.env.TOKENTAB_GOOGLE_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
+    const payload = await fetchJson(`${base}/models/${encodeURIComponent(model.id)}:generateContent`, {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": key,
+        "content-type": "application/json",
+        "user-agent": `TokenTab/${version} (https://github.com/AdityaSBisht/tokentab)`,
+      },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: input }] }],
+        generationConfig: { maxOutputTokens: maxTokens },
+        store: false,
+      }),
+    });
+    return {
+      output: (payload.candidates ?? []).flatMap((candidate) => candidate.content?.parts ?? []).map((part) => part.text ?? "").join(""),
+      inputTokens: payload.usageMetadata?.promptTokenCount ?? 0,
+      cachedTokens: payload.usageMetadata?.cachedContentTokenCount ?? 0,
+      outputTokens: payload.usageMetadata?.candidatesTokenCount ?? 0,
+    };
+  }
+  throw new Error(`Evals are not yet available for provider "${model.provider}"`);
+}
+
+async function runEvalSuite(flags) {
+  if (!flags.file) throw new Error("Missing --file for eval suite");
+  if (!flags.models) throw new Error("Missing --models for eval suite");
+  if (!flags["allow-provider-data"]) {
+    throw new Error("Eval prompts are sent to the selected providers. Re-run with --allow-provider-data after reviewing the suite");
+  }
+  const parsed = JSON.parse(await readFile(String(flags.file), "utf8"));
+  const testCases = Array.isArray(parsed) ? parsed : parsed.cases;
+  if (!Array.isArray(testCases) || !testCases.length) throw new Error("Eval file needs a non-empty cases array");
+  const selected = String(flags.models).split(",").map((item) => item.trim()).filter(Boolean).map((id) => {
+    const model = models.find((candidate) => candidate.id === id);
+    if (!model) throw new Error(`Unknown eval model "${id}"`);
+    return model;
+  });
+  const suiteName = String(parsed.name ?? "eval").trim() || "eval";
+  const project = String(flags.project ?? parsed.project ?? suiteName).trim() || suiteName;
+  const state = await loadState();
+  const results = [];
+  for (const testCase of testCases) {
+    const id = String(testCase.id ?? "").trim();
+    const input = String(testCase.input ?? "");
+    if (!id || !input) throw new Error("Every eval case needs id and input fields");
+    const expectation = evalExpectation(testCase);
+    for (const model of selected) {
+      const started = Date.now();
+      try {
+        const response = await requestEvalModel(model, input, { maxTokens: flags["max-tokens"] ?? parsed.maxTokens });
+        const passed = scoreEvalOutput(response.output, expectation);
+        const event = normalizeEvent({
+          model: model.id,
+          project,
+          requests: 1,
+          input_tokens: response.inputTokens,
+          cached_tokens: response.cachedTokens,
+          output_tokens: response.outputTokens,
+          task: `${suiteName}:${id}`,
+          success: passed,
+          attempts: 1,
+          duration_ms: Date.now() - started,
+          quality: passed ? 100 : 0,
+          tests_passed: passed,
+        }, "eval");
+        state.events.push(event);
+        results.push({ case: id, model: model.id, provider: model.provider, passed, durationMs: event.outcome.durationMs, cost: eventCost(event) });
+      } catch (error) {
+        results.push({ case: id, model: model.id, provider: model.provider, passed: false, durationMs: Date.now() - started, cost: 0, error: error.message.slice(0, 180) });
+      }
+    }
+  }
+  state.lastSync = new Date().toISOString();
+  await saveState(state);
+  const summary = selected.map((model) => {
+    const modelResults = results.filter((result) => result.model === model.id);
+    const passed = modelResults.filter((result) => result.passed).length;
+    return {
+      model: model.id,
+      provider: model.provider,
+      passed,
+      total: modelResults.length,
+      passRate: modelResults.length ? passed / modelResults.length * 100 : 0,
+      cost: modelResults.reduce((sum, result) => sum + result.cost, 0),
+      errors: modelResults.filter((result) => result.error).length,
+    };
+  });
+  return { suite: suiteName, project, cases: testCases.length, consent: "provider-data-allowed", summary, results };
+}
+
+function printEval(result) {
+  console.log(`\n  EVAL SUITE      ${result.suite}`);
+  console.log(`  CASES           ${result.cases}`);
+  console.log("  CONTENT         sent to selected providers; never stored by TokenTab");
+  console.log("");
+  console.log("  MODEL                         PASS RATE     COST        ERRORS");
+  console.log("  ────────────────────────────  ────────────  ──────────  ──────");
+  result.summary.forEach((item) => {
+    console.log(`  ${item.model.padEnd(28).slice(0, 28)}  ${`${item.passed}/${item.total} (${item.passRate.toFixed(0)}%)`.padEnd(12)}  ${money(item.cost).padEnd(10)}  ${item.errors}`);
+  });
+  console.log("\n  Results were added to the local efficiency dashboard.\n");
+}
+
+function ciReport(snapshot, limit) {
+  const spendLimit = limit === undefined ? null : Number(String(limit).replaceAll(",", ""));
+  if (spendLimit !== null && (!Number.isFinite(spendLimit) || spendLimit < 0)) {
+    throw new Error("--fail-over must be a non-negative USD amount");
+  }
+  const exceeded = spendLimit !== null && snapshot.summary.spend > spendLimit;
+  const projects = snapshot.projects.slice(0, 12).map((project) =>
+    `| ${project.name.replaceAll("|", "\\|")} | ${money(project.spend)} | ${project.efficiency.successRate === null ? "—" : `${project.efficiency.successRate.toFixed(1)}%`} | ${project.recommendationStatus} |`,
+  );
+  const markdown = [
+    "## TokenTab cost & quality report",
+    "",
+    `**Spend:** ${money(snapshot.summary.spend)} · **Requests:** ${snapshot.summary.requests.toLocaleString()} · **Cost/success:** ${snapshot.summary.costPerSuccess === null ? "—" : money(snapshot.summary.costPerSuccess)} · **Verified savings:** ${money(snapshot.summary.verifiedSavings)}`,
+    "",
+    "| Project | Spend | Success | Recommendation |",
+    "| --- | ---: | ---: | --- |",
+    ...(projects.length ? projects : ["| No local events | $0.00 | — | — |"]),
+    "",
+    spendLimit === null
+      ? "No budget gate configured."
+      : exceeded
+        ? `❌ Spend exceeds the ${money(spendLimit)} gate.`
+        : `✅ Spend is within the ${money(spendLimit)} gate.`,
+    "",
+  ].join("\n");
+  return { exceeded, spendLimit, markdown, snapshot };
 }
 
 async function syncOpenAI(state) {
@@ -712,7 +988,7 @@ async function syncAnthropic(state) {
     headers: {
       "x-api-key": key,
       "anthropic-version": "2023-06-01",
-      "user-agent": "TokenTab/0.3.0 (https://github.com/tokentab)",
+      "user-agent": `TokenTab/${version} (https://github.com/AdityaSBisht/tokentab)`,
     },
   });
   const nextEvents = [];
@@ -727,7 +1003,7 @@ async function syncAnthropic(state) {
         model: result.model,
         project: result.workspace_id ?? "Anthropic / default workspace",
         requests: result.requests ?? result.request_count ?? 1,
-        input_tokens: (result.uncached_input_tokens ?? result.input_tokens ?? 0) + (result.cache_read_input_tokens ?? 0),
+        input_tokens: (result.uncached_input_tokens ?? result.input_tokens ?? 0) + (result.cache_creation_input_tokens ?? 0) + (result.cache_read_input_tokens ?? 0),
         cached_tokens: result.cache_read_input_tokens ?? result.cached_input_tokens ?? 0,
         output_tokens: result.output_tokens ?? 0,
       }, "anthropic_api"));
@@ -805,14 +1081,10 @@ async function serveDashboard(flags) {
       }
       if (request.method === "POST" && url.pathname === "/api/onboard") {
         const payload = await readRequestBody(request);
-        const email = String(payload.email ?? "").trim().toLowerCase();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          throw new Error("Enter a valid email address");
-        }
         const state = await loadState();
         state.profile = {
-          email,
-          workspace: String(payload.workspace ?? "").trim() || email.split("@")[0],
+          email: null,
+          workspace: String(payload.workspace ?? "").trim() || state.profile.workspace || "Local workspace",
           updatedAt: new Date().toISOString(),
         };
         await syncProviders(state);
@@ -915,9 +1187,11 @@ USAGE
   tokentab compare --input <tokens> --output <tokens> [options]
   tokentab analyze --file <usage.csv> [--json]
   tokentab dashboard [--port 3737] [--no-open]
-  tokentab onboard --email <address> [--workspace <name>]
+  tokentab onboard [--workspace <name>]
   tokentab connect <openai|anthropic|google>
   tokentab record --model <id> --input <tokens> --output <tokens> [options]
+  tokentab eval --file <suite.json> --models <ids> --allow-provider-data
+  tokentab ci [--fail-over <usd>] [--json]
   tokentab models [--json]
 
 OPTIONS
@@ -935,6 +1209,11 @@ OPTIONS
   --duration-ms <ms>   Total task duration in milliseconds
   --quality <0-100>    Optional user or test quality score
   --tests-passed       Mark local tests as passing
+  --models <list>      Comma-separated model IDs for eval
+  --max-tokens <count> Maximum output tokens per eval request, default 1024
+  --allow-provider-data
+                       Explicitly allow eval inputs to reach selected providers
+  --fail-over <usd>    Exit 2 when locally tracked spend exceeds this amount
   --port <number>      Local dashboard port, default 3737
   --no-open            Start dashboard without opening the browser
   --snapshot           Print local dashboard data and exit
@@ -945,11 +1224,14 @@ EXAMPLE
     --output 2000 --requests 12000
 
   export OPENAI_ADMIN_KEY="..."
-  tokentab onboard --email dev@example.com --workspace "Acme AI"
+  tokentab onboard --workspace "Acme AI"
   tokentab dashboard
 
   tokentab record --project agent --model gpt-5.6-terra --input 18000 \
     --output 2000 --task eval-42 --success --attempts 1 --tests-passed
+
+  tokentab eval --file examples/evals.json \
+    --models gpt-5.6-terra,claude-sonnet-5 --allow-provider-data
 `);
 }
 
@@ -1048,6 +1330,24 @@ try {
     process.exit(0);
   }
 
+  if (command === "eval") {
+    const result = await runEvalSuite(flags);
+    if (flags.json) console.log(JSON.stringify(result, null, 2));
+    else printEval(result);
+    process.exit(result.summary.some((item) => item.errors > 0) ? 2 : 0);
+  }
+
+  if (command === "ci") {
+    const report = ciReport(buildDashboard(await loadState()), flags["fail-over"]);
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report.markdown);
+    if (flags.json) {
+      console.log(JSON.stringify({ exceeded: report.exceeded, spendLimit: report.spendLimit, summary: report.snapshot.summary, projects: report.snapshot.projects }, null, 2));
+    } else {
+      console.log(report.markdown);
+    }
+    process.exit(report.exceeded ? 2 : 0);
+  }
+
   if (command === "record") {
     if (!flags.model) throw new Error("Missing --model");
     const state = await loadState();
@@ -1087,14 +1387,10 @@ try {
   }
 
   if (command === "onboard") {
-    const email = String(flags.email ?? "").trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new Error("Enter a valid email with --email");
-    }
     const state = await loadState();
     state.profile = {
-      email,
-      workspace: String(flags.workspace ?? "").trim() || email.split("@")[0],
+      email: null,
+      workspace: String(flags.workspace ?? "").trim() || state.profile.workspace || "Local workspace",
       updatedAt: new Date().toISOString(),
     };
     await syncProviders(state);
@@ -1103,9 +1399,9 @@ try {
       console.log(JSON.stringify({ profile: state.profile, providers: discovery }, null, 2));
     } else {
       const detected = discovery.filter((provider) => provider.detected).map((provider) => provider.label);
-      console.log(`Workspace ${state.profile.workspace} saved locally for ${email}.`);
+      console.log(`Workspace ${state.profile.workspace} saved locally.`);
       console.log(detected.length ? `Detected: ${detected.join(", ")}.` : "No provider credentials detected yet.");
-      console.log("Your email labels this workspace; every provider still requires its own authorization.");
+      console.log("Every provider still requires its own explicit authorization; email is not used.");
     }
     process.exit(0);
   }

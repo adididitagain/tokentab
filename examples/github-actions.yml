@@ -1,0 +1,21 @@
+name: TokenTab budget gate
+
+on: [pull_request]
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --global tokentab-ai
+      - name: Run your test suite with TokenTab instrumentation
+        run: npm test
+        env:
+          TOKENTAB_HOME: ${{ runner.temp }}/tokentab
+      - name: Add cost and quality report to the job summary
+        run: tokentab ci --fail-over 25
+        env:
+          TOKENTAB_HOME: ${{ runner.temp }}/tokentab

@@ -148,10 +148,12 @@ td:first-child small { color: var(--muted); font-size: 7px; }
 .recommendations { display: grid; gap: 12px; }
 .recommendation { border: 1px solid var(--ink); background: var(--surface); }
 .recommendation.verified { box-shadow: inset 5px 0 0 #168143; }
+.recommendation.observed { box-shadow: inset 5px 0 0 #3e63dd; }
 .recommendation.rejected { box-shadow: inset 5px 0 0 var(--orange); }
 .recommendation-status { display: flex; justify-content: space-between; gap: 20px; padding: 11px 18px; border-bottom: 1px solid var(--line); font-family: var(--mono); }
 .recommendation-status b { color: var(--blue); font-size: 8px; text-transform: uppercase; letter-spacing: .05em; }
 .recommendation.verified .recommendation-status b { color: #168143; }
+.recommendation.observed .recommendation-status b { color: #3e63dd; }
 .recommendation.rejected .recommendation-status b { color: var(--orange); }
 .recommendation-status span { color: var(--muted); font-size: 8px; text-align: right; }
 .recommendation-route { display: grid; grid-template-columns: 1.2fr auto 1.2fr .8fr; align-items: center; gap: 20px; padding: 22px; }
@@ -173,7 +175,7 @@ td:first-child small { color: var(--muted); font-size: 7px; }
 .onboarding-copy > span { font-family: var(--mono); font-size: 8px; text-transform: uppercase; letter-spacing: .06em; }
 .onboarding-copy h2 { margin: 28px 0 10px; font-size: 30px; letter-spacing: -.05em; }
 .onboarding-copy p { max-width: 430px; margin: 0; color: rgba(255,255,255,.72); font-size: 12px; line-height: 1.55; }
-.onboarding-card form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 10px; }
+.onboarding-card form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px; }
 .onboarding-card label { display: grid; gap: 6px; font-family: var(--mono); font-size: 7px; text-transform: uppercase; letter-spacing: .05em; }
 .onboarding-card input { width: 100%; height: 42px; padding: 0 11px; border: 1px solid white; outline: none; background: rgba(255,255,255,.08); color: white; font-family: var(--mono); font-size: 10px; }
 .onboarding-card input::placeholder { color: rgba(255,255,255,.5); }

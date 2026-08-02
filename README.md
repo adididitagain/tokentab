@@ -1,226 +1,216 @@
 # TokenTab
 
-**One dashboard. Every model bill.**
+[![CI](https://github.com/AdityaSBisht/tokentab/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaSBisht/tokentab/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/tokentab-ai)](https://www.npmjs.com/package/tokentab-ai)
+[![license](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
 
-TokenTab is a local-first LLM cost and efficiency dashboard. It discovers
-separately authorized providers, normalizes usage from any AI vendor, and
-measures cost per successful task without collecting prompts or responses.
+**Know what every LLM task costs—and whether the cheaper model still works.**
 
-## Why this one
+TokenTab is a fast, local-first cost calculator, live token tracker, quality gate,
+CLI, and browser dashboard for OpenAI, Anthropic, Gemini, and custom providers.
+It records usage metadata, not prompts or responses.
 
-- Current model IDs and auditable USD list prices
-- Local browser dashboard launched by the CLI
-- OpenAI Usage API and Anthropic Admin API connectors
-- One local workspace onboarding flow with truthful per-provider consent
-- Universal metadata ingestion for any provider or custom model
-- Provider, model, and project spend attribution
-- Quality-aware recommendations from paired task outcomes
-- Success rate, retries, latency, tests, quality, and cost per successful task
-- Uncached input, cache-read, output, batch, and long-context math
-- Historical cross-provider CSV analysis as a fallback
-- JSON output for CI, budget gates, and shell scripts
-- Provider keys read from environment variables and never persisted
+[Try the web calculator](https://tokentab.adityabisht27006.chatgpt.site) ·
+[Read the privacy contract](docs/PRIVACY.md) ·
+[See the eval format](examples/evals.json)
 
-## Local dashboard
+## Why TokenTab
 
-Requirements: Node.js 22.13 or newer.
+- **One-line instrumentation.** Wrap JavaScript or Python SDK clients and capture
+  real response token counts immediately.
+- **Effective cost.** Compare cost per successful task, retries, latency, tests,
+  and quality—not just cheap tokens.
+- **Honest recommendations.** A cheaper model is “verified” only after at least
+  30 paired tasks and a 95% confidence-bound quality gate.
+- **Three ways to measure.** Instant SDK events, official OpenAI/Anthropic
+  organization usage sync, or local CSV imports.
+- **Local by design.** The engine binds to `127.0.0.1`; credentials stay in the
+  environment and raw model content is rejected by ingestion.
+- **Useful everywhere.** Human dashboard, calculator CLI, JSON output, and a
+  GitHub Actions job summary with an optional budget gate.
 
-Run from the repository:
+## Two-minute start
+
+Node.js 20.10 or newer:
 
 ```bash
-npm link
+npx tokentab-ai dashboard
+```
+
+That opens the private dashboard at
+[`http://127.0.0.1:3737`](http://127.0.0.1:3737). No account or email is
+required. Install the CLI globally if preferred:
+
+```bash
+npm install --global tokentab-ai
 tokentab dashboard
 ```
 
-The command opens the same dashboard UI locally at
-[http://127.0.0.1:3737](http://127.0.0.1:3737). Use another port with
-`--port`, or start without opening a browser using `--no-open`.
+The hosted site uses demonstration data. Live usage exists only in the local
+dashboard launched by the CLI.
 
-### One workspace, separate provider consent
-
-An email labels the local TokenTab workspace; it does not grant access to an AI
-account. TokenTab then discovers credentials already present in the process and
-checks each provider independently:
+## Automatic JavaScript tracking
 
 ```bash
-tokentab onboard --email dev@example.com --workspace "Acme AI"
+npm install tokentab-ai openai
 ```
 
-The email, provider state, and usage history stay in the local TokenTab state
-file. Provider secrets remain in environment variables and are never persisted.
+```js
+import OpenAI from "openai";
+import { flush, instrument, withTask } from "tokentab-ai";
 
-### Live provider connections
+const openai = instrument(new OpenAI(), { project: "support-agent" });
 
-TokenTab uses organization-level reporting APIs. Keys are read from the current
-process environment and are never written to TokenTab state.
+await withTask({ id: "ticket-42", testsPassed: true }, async () => {
+  await openai.responses.create({
+    model: "gpt-5.6-terra",
+    input: "This request reaches OpenAI, but never TokenTab.",
+  });
+});
+
+await flush();
+```
+
+The same wrapper recognizes usage responses from Anthropic and Gemini clients.
+For an unlisted provider, pass `{ provider: "groq" }`; reported provider cost is
+used when present, otherwise TokenTab still tracks tokens and outcomes.
+
+## Automatic Python tracking
 
 ```bash
+pip install "tokentab-ai @ git+https://github.com/AdityaSBisht/tokentab.git@v1.0.0#subdirectory=python"
+```
+
+```python
+from openai import OpenAI
+from tokentab import flush, instrument, task
+
+client = instrument(OpenAI(), project="support-agent")
+
+with task("ticket-42", tests_passed=True):
+    client.responses.create(
+        model="gpt-5.6-terra",
+        input="Private model input",
+    )
+
+flush()
+```
+
+Both SDKs are dependency-free and fail open by default: if the local dashboard
+is not running, instrumentation does not break the application. Use `strict`
+inside tests when delivery must be enforced.
+
+## Quality-aware cross-provider evals
+
+Create deterministic cases like [`examples/evals.json`](examples/evals.json),
+set inference keys for the providers you selected, and run:
+
+```bash
+export OPENAI_API_KEY="..."
+export ANTHROPIC_API_KEY="..."
+export GEMINI_API_KEY="..."
+
+tokentab eval \
+  --file examples/evals.json \
+  --models gpt-5.6-terra,claude-sonnet-5,gemini-3.5-flash \
+  --allow-provider-data
+```
+
+The consent flag is mandatory because eval inputs must reach the selected model
+providers. TokenTab scores outputs in memory, stores only metadata and pass/fail,
+and never uses another model as a hidden judge.
+
+Supported assertions are `exact`, `contains`, `regex`, and `json-valid`.
+Ten paired cases can produce an **observed** recommendation. At 30 paired cases,
+the alternative is **verified** only when the lower end of its 95% confidence
+interval stays within five percentage points of the current model and its test
+pass rate does not regress. Configure thresholds with
+`TOKENTAB_MIN_OBSERVED_TASKS`, `TOKENTAB_MIN_VERIFIED_TASKS`, and
+`TOKENTAB_QUALITY_TOLERANCE`.
+
+## Official usage sync
+
+Provider reporting APIs are useful for organization-wide reconciliation. They
+can lag behind live requests, so SDK events are the instant path.
+
+```bash
+tokentab onboard --workspace "Acme AI"
+
 export OPENAI_ADMIN_KEY="..."
 tokentab connect openai
 
 export ANTHROPIC_ADMIN_KEY="..."
 tokentab connect anthropic
-
-tokentab dashboard
 ```
 
-The dashboard refreshes every 60 seconds. Provider reporting can still arrive a
-few minutes after a request; “live” means continuously synchronized official
-usage, not an invented second-by-second bill.
+An email cannot authorize an AI account. Each provider credential is explicit,
+read from the current process, sent only to that provider's official API, and
+never persisted.
 
-### Instant local events
-
-For immediate per-request tracking—including Gemini—record token usage from an
-API response:
-
-```bash
-tokentab record \
-  --project support-copilot \
-  --model gpt-5.6-terra \
-  --input 18000 \
-  --cached 8000 \
-  --output 2000
-```
-
-Apps can also post the same data to the loopback-only local engine:
-
-```bash
-curl -X POST http://127.0.0.1:3737/api/ingest \
-  -H 'content-type: application/json' \
-  -d '{"project":"support","model":"gemini-3.5-flash","input_tokens":18000,"cached_tokens":8000,"output_tokens":2000}'
-```
-
-The local server binds only to `127.0.0.1`.
-
-### Effective cost, not cheap tokens
-
-Attach metadata-only outcomes to requests or evaluation runs:
-
-```bash
-tokentab record \
-  --project support-copilot \
-  --model gpt-5.6-terra \
-  --input 18000 \
-  --output 2000 \
-  --task eval-42 \
-  --success \
-  --attempts 1 \
-  --duration-ms 42000 \
-  --quality 96 \
-  --tests-passed
-```
-
-Run the same anonymous task IDs through an alternative model. After at least
-three paired tasks, TokenTab verifies a switch only when the alternative stays
-within five percentage points of the current success rate and does not reduce
-the observed test pass rate. Otherwise the dashboard labels it as a price-only
-estimate, needing evaluation, or rejected by the quality gate.
-
-Raw `prompt`, `response`, `messages`, `content`, and `code` fields are rejected
-by the local ingestion API. Only task IDs and aggregate outcome measurements are
-stored.
-
-For a provider outside the bundled pricing catalog, include its name, model,
-and reported cost:
-
-```bash
-tokentab record --provider groq --model llama-custom --cost 0.04 \
-  --project router --task job-42 --success
-```
-
-## Calculator CLI
-
-Calculate one workload:
+## Calculator and comparison CLI
 
 ```bash
 tokentab calculate \
   --model gpt-5.6-terra \
-  --input 18000 \
-  --cached 8000 \
-  --output 2000 \
-  --requests 12000
-```
+  --input 18000 --cached 8000 --output 2000 --requests 12000
 
-Compare the same workload across providers:
-
-```bash
 tokentab compare \
-  --input 18000 \
-  --cached 8000 \
-  --output 2000 \
-  --requests 12000 \
+  --input 18000 --cached 8000 --output 2000 --requests 12000 \
   --providers openai,anthropic,google
 ```
 
-Use `--json` for machine-readable output and `--batch` to apply eligible
-asynchronous batch rates.
+Use `--batch` for eligible asynchronous batch rates and `--json` for scripts.
+Long-context pricing is applied per request before multiplying by volume.
 
-## CSV fallback
-
-Analyze historical or unsupported provider exports:
+Historical exports remain available as a local fallback:
 
 ```bash
 tokentab analyze --file examples/usage.csv
-tokentab analyze --file examples/usage.csv --json
 ```
 
-The normalized format uses one aggregate row per project and model:
+## GitHub Actions report and budget gate
+
+After running instrumented tests, add a Markdown report to the job summary and
+optionally fail when spend exceeds a limit:
+
+```yaml
+- run: tokentab ci --fail-over 25
+  env:
+    TOKENTAB_HOME: ${{ runner.temp }}/tokentab
+```
+
+See the complete [`examples/github-actions.yml`](examples/github-actions.yml).
+
+## What is stored
 
 ```text
-project,provider,model,requests,input_tokens,cached_tokens,output_tokens,billing,cost_usd
+provider · model · project · token counts · cost · timestamp
+anonymous task ID · pass/fail · attempts · duration · tests · quality score
 ```
 
-`cost_usd` is optional. When present it becomes the current-spend baseline;
-otherwise TokenTab models current spend from its pricing catalog. CSV processing
-is local, but it is a fallback—the live local dashboard is the primary product.
-
-Price estimates preserve request volume, cache usage, batch mode, and context
-requirements. Quality claims appear only when paired local outcomes pass the
-success and test gates.
-
-## Hosted web app
-
-```bash
-npm install
-npm run dev
-```
-
-Then open [http://localhost:3000](http://localhost:3000). The hosted dashboard
-runs with clearly labeled demonstration data. Launching through
-`tokentab dashboard` swaps that demo for local usage automatically.
+Top-level `prompt`, `response`, `messages`, `content`, and `code` fields are
+rejected. The state file is `~/.tokentab/state.json` with user-only permissions.
+See [the privacy contract](docs/PRIVACY.md) and
+[threat model](docs/THREAT_MODEL.md) before production adoption.
 
 ## Pricing data
 
-All rates live in [`data/pricing.json`](data/pricing.json) as USD per million
-tokens. Each entry includes provider, model ID, standard input/cache/output
-rates, context limits, batch eligibility, and long-context multipliers.
-
-Sources:
+Rates in [`data/pricing.json`](data/pricing.json) are USD per million tokens and
+include cache-read pricing, context/output limits, batch eligibility, and
+long-context rules. A weekly workflow checks freshness and official source
+reachability.
 
 - [OpenAI API pricing](https://openai.com/api/pricing/)
 - [Anthropic model pricing](https://platform.claude.com/docs/en/about-claude/pricing)
 - [Google Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
 
-## Formula
-
-```text
-uncached input = (input − cached) / 1,000,000 × input rate
-cached input   = cached / 1,000,000 × cache-read rate
-output         = output / 1,000,000 × output rate
-```
-
-Long-context and batch multipliers are applied before request volume.
-
-```text
-effective cost = tracked model spend / successful tasks
-```
+Catalog estimates are list-price guidance, not an invoice. Negotiated pricing,
+regional taxes, tools, storage, and non-text modalities can differ.
 
 ## Contributing
 
-Pricing corrections, provider adapters, normalized event integrations, and
-newly generally available text models are welcome. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+Pricing corrections, provider response adapters, eval assertions, and small
+reproducible improvements are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md),
+the [code of conduct](CODE_OF_CONDUCT.md), and [security policy](SECURITY.md).
 
-## License
-
-MIT
+MIT licensed.

@@ -50,7 +50,7 @@
 
         <div class="sidebar-footer">
           <span>TokenTab local engine</span>
-          <b id="engine-version">v0.3.0</b>
+          <b id="engine-version">v1.0.0</b>
         </div>
       </aside>
 
@@ -163,18 +163,17 @@
             <article><span>Verified switches</span><strong id="efficiency-verified">0</strong><small>paired local evaluations</small></article>
           </div>
           <div class="recommendations" id="recommendations"></div>
-          <article class="privacy-contract"><b>Privacy contract</b><p>Only outcome metadata is accepted: task ID, success, attempts, duration, tests and score. Raw prompts, responses, messages and code are rejected by the local engine.</p></article>
+          <article class="privacy-contract"><b>Privacy + evidence</b><p>Raw prompts, responses, messages and code are rejected. Ten paired tasks produce an observed result; verified switches require 30+ paired tasks and a 95% confidence-bound quality gate.</p></article>
         </section>
 
         <section class="view" id="view-connections">
-          <div class="subpage-heading"><span>Connections</span><h1>One setup.<br />Separate consent.</h1><p>Your email labels a private local workspace. Each AI provider still requires its own authorization; TokenTab never treats an email as permission to read another account.</p></div>
+          <div class="subpage-heading"><span>Connections</span><h1>One setup.<br />Separate consent.</h1><p>Name the private workspace, discover local credentials, then authorize each AI provider independently. No account or email is required.</p></div>
           <article class="onboarding-card">
-            <div class="onboarding-copy"><span>Workspace identity</span><h2>Discover your providers</h2><p>Enter the email used for this workspace. It stays on this machine and is never sent to model providers.</p></div>
+            <div class="onboarding-copy"><span>Zero-account onboarding</span><h2>Discover your providers</h2><p>Give this local workspace a name. TokenTab checks the credentials already available to this process without uploading or persisting them.</p></div>
             <form id="onboarding-form">
-              <label>Email<input id="profile-email" type="email" autocomplete="email" placeholder="dev@company.com" required /></label>
               <label>Workspace<input id="profile-workspace" type="text" autocomplete="organization" placeholder="Acme AI" /></label>
               <button type="submit">Save &amp; discover →</button>
-              <small>Email identifies the workspace. Provider access remains separately authorized.</small>
+              <small>Provider access is always authorized separately. Email is unnecessary and never used to connect an AI account.</small>
             </form>
           </article>
           <div class="connection-grid" id="connection-grid"></div>
@@ -185,7 +184,8 @@
 <span>$</span> tokentab connect openai
 <span>$</span> tokentab connect anthropic
 <span>$</span> tokentab record --provider groq --model llama-custom --cost 0.04
-<span>$</span> tokentab record --model gpt-5.6-terra --task eval-42 --success --attempts 1 --tests-passed
+<span>$</span> npm install tokentab-ai openai
+<span>$</span> tokentab eval --file evals.json --models gpt-5.6-terra,claude-sonnet-5 --allow-provider-data
 <span>$</span> tokentab dashboard</code></pre>
           </article>
         </section>

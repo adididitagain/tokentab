@@ -513,7 +513,7 @@ export default function Home() {
     ],
   );
 
-  const cliCommand = "tokentab dashboard";
+  const cliCommand = "npx tokentab-ai dashboard";
   const parsedUsage = useMemo(() => parseUsageCsv(usageCsv), [usageCsv]);
   const usageAnalysis = useMemo(
     () => analyzeUsage(parsedUsage.rows),
@@ -631,8 +631,8 @@ export default function Home() {
           </div>
           <div className="hero-copy">
             <p>
-              Discover every provider locally, then compare what matters:
-              cost per successful task—not merely cost per token.
+              Track OpenAI, Claude, Gemini, and custom clients live—then compare
+              cost per successful task, not merely cost per token.
             </p>
             <div className="hero-actions">
               <a href="/dashboard/index.html">Explore live dashboard <span>→</span></a>
@@ -1125,9 +1125,9 @@ export default function Home() {
             Full dashboard.
           </h2>
           <p>
-            The CLI discovers separately authorized providers, records anonymous
-            task outcomes, and opens this interface at 127.0.0.1. Your keys and
-            workload content never enter our site.
+            The zero-account CLI wraps JavaScript and Python clients, syncs
+            separately authorized providers, runs consent-gated evals, and opens
+            this interface at 127.0.0.1. Keys and model content never enter our site.
           </p>
           <div className="cli-badges">
             <span>Loopback only</span>
@@ -1161,8 +1161,8 @@ export default function Home() {
                 <b>local · private</b>
               </span>
               <span>
-                AUTO SYNC
-                <b>60 seconds</b>
+                LIVE SDK
+                <b>response usage</b>
               </span>
               <span>
                 EFFICIENCY
@@ -1170,9 +1170,9 @@ export default function Home() {
               </span>
             </div>
             <p className="terminal-next">
-              <span className="prompt">$</span> tokentab onboard --email dev@example.com
+              <span className="prompt">$</span> npm install tokentab-ai openai
               <br />
-              <span className="prompt">$</span> tokentab record --model gpt-5.6-terra --cost 0.31 --task eval-42 --success
+              <span className="prompt">$</span> tokentab eval --file evals.json --models gpt-5.6-terra,claude-sonnet-5 --allow-provider-data
             </p>
           </div>
         </div>

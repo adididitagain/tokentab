@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -116,14 +117,14 @@ test("records local events and builds a private dashboard snapshot", async (cont
   assert.equal(snapshot.summary.trackedTasks, 0);
 });
 
-test("onboards a local workspace without treating email as provider authorization", async (context) => {
+test("onboards a local workspace without requiring identity", async (context) => {
   const stateDir = await mkdtemp(join(tmpdir(), "tokentab-onboard-"));
   context.after(() => rm(stateDir, { recursive: true, force: true }));
   const output = JSON.parse(await run([
-    "onboard", "--email", "dev@example.com", "--workspace", "Private lab", "--json",
+    "onboard", "--workspace", "Private lab", "--json",
   ], { TOKENTAB_HOME: stateDir }));
 
-  assert.equal(output.profile.email, "dev@example.com");
+  assert.equal(output.profile.email, null);
   assert.equal(output.profile.workspace, "Private lab");
   assert.equal(output.providers.find((provider) => provider.provider === "openai").detected, false);
   assert.ok(output.providers.some((provider) => provider.provider === "universal"));
@@ -134,7 +135,7 @@ test("verifies a cheaper model only after paired successful task outcomes", asyn
   context.after(() => rm(stateDir, { recursive: true, force: true }));
   const env = { TOKENTAB_HOME: stateDir };
 
-  for (let task = 1; task <= 3; task += 1) {
+  for (let task = 1; task <= 30; task += 1) {
     for (const model of ["gpt-5.6-terra", "gemini-3.5-flash-lite"]) {
       await run([
         "record", "--project", "Agent eval", "--model", model,
@@ -148,10 +149,59 @@ test("verifies a cheaper model only after paired successful task outcomes", asyn
   const snapshot = JSON.parse(await run(["dashboard", "--snapshot"], env));
   const project = snapshot.projects[0];
   assert.equal(project.recommendationStatus, "verified");
-  assert.equal(project.pairedTasks, 3);
+  assert.equal(project.pairedTasks, 30);
   assert.equal(project.efficiency.successRate, 100);
   assert.ok(project.alternativeEfficiency.costPerSuccess < project.efficiency.costPerSuccess);
   assert.ok(snapshot.summary.verifiedSavings > 0);
+});
+
+test("runs a consent-gated cross-provider eval without retaining prompts", async (context) => {
+  const stateDir = await mkdtemp(join(tmpdir(), "tokentab-eval-"));
+  context.after(() => rm(stateDir, { recursive: true, force: true }));
+  const suitePath = join(stateDir, "suite.json");
+  await writeFile(suitePath, JSON.stringify({
+    name: "smoke",
+    project: "Eval project",
+    cases: [{ id: "answer", input: "This prompt must not be stored", expect: { type: "exact", value: "four" } }],
+  }));
+
+  const seenBodies = [];
+  const server = createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    seenBodies.push(Buffer.concat(chunks).toString("utf8"));
+    response.writeHead(200, { "content-type": "application/json" });
+    if (request.url === "/responses") {
+      response.end(JSON.stringify({ model: "gpt-5.6-terra", output_text: "four", usage: { input_tokens: 8, output_tokens: 1 } }));
+    } else if (request.url === "/messages") {
+      response.end(JSON.stringify({ model: "claude-sonnet-5", content: [{ type: "text", text: "four" }], usage: { input_tokens: 8, output_tokens: 1 } }));
+    } else {
+      response.end(JSON.stringify({ modelVersion: "gemini-3.5-flash", candidates: [{ content: { parts: [{ text: "four" }] } }], usageMetadata: { promptTokenCount: 8, candidatesTokenCount: 1 } }));
+    }
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  context.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const env = {
+    TOKENTAB_HOME: stateDir,
+    OPENAI_API_KEY: "test",
+    ANTHROPIC_API_KEY: "test",
+    GEMINI_API_KEY: "test",
+    TOKENTAB_OPENAI_BASE_URL: base,
+    TOKENTAB_ANTHROPIC_BASE_URL: base,
+    TOKENTAB_GOOGLE_BASE_URL: base,
+  };
+  const result = JSON.parse(await run([
+    "eval", "--file", suitePath,
+    "--models", "gpt-5.6-terra,claude-sonnet-5,gemini-3.5-flash",
+    "--allow-provider-data", "--json",
+  ], env));
+  assert.equal(result.summary.length, 3);
+  assert.ok(result.summary.every((item) => item.passed === 1));
+  assert.match(seenBodies.join("\n"), /This prompt must not be stored/);
+
+  const state = await readFile(join(stateDir, "state.json"), "utf8");
+  assert.doesNotMatch(state, /This prompt must not be stored|\"four\"/);
 });
 
 test("accepts metadata-only usage from any custom provider", async (context) => {

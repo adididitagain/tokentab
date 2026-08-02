@@ -30,28 +30,28 @@ export async function generateMetadata(): Promise<Metadata> {
   const protocol =
     requestHeaders.get("x-forwarded-proto") ??
     (host.startsWith("localhost") ? "http" : "https");
-  const socialImage = `${protocol}://${host}/og.png`;
+  const socialImage = `${protocol}://${host}/og-v1.png`;
 
   return {
-    title: "TokenTab — Local LLM Cost Dashboard",
+    title: "TokenTab — LLM Cost & Quality Tracker",
     description:
-      "Discover provider usage locally and compare quality-adjusted cost per successful task without collecting prompts or responses.",
+      "Track OpenAI, Anthropic, Gemini, and custom model usage locally, then compare cost per successful task without collecting prompts or responses.",
     icons: {
       icon: "/favicon.png",
       shortcut: "/favicon.png",
     },
     openGraph: {
-      title: "TokenTab — One dashboard for every model bill",
+      title: "TokenTab — Cost per successful task",
       description:
-        "A local-first dashboard for provider spend, anonymous task outcomes, and quality-verified model savings.",
+        "Automatic local token tracking, cross-provider cost math, and evidence-gated model savings.",
       type: "website",
-      images: [{ url: socialImage, width: 1731, height: 909 }],
+      images: [{ url: socialImage, width: 1200, height: 630 }],
     },
     twitter: {
       card: "summary_large_image",
-      title: "TokenTab — One dashboard for every model bill",
+      title: "TokenTab — Cost per successful task",
       description:
-        "A local-first dashboard for provider spend, anonymous task outcomes, and quality-verified model savings.",
+        "Automatic local token tracking, cross-provider cost math, and evidence-gated model savings.",
       images: [socialImage],
     },
   };

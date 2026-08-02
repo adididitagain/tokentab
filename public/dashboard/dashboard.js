@@ -15,9 +15,9 @@ function providerInfo(provider) {
 
 const demoData = {
   mode: "demo",
-  version: "0.3.0",
+  version: "1.0.0",
   lastSync: new Date(Date.now() - 48_000).toISOString(),
-  profile: { email: "team@acme.dev", workspace: "Acme AI" },
+  profile: { email: null, workspace: "Acme AI" },
   connections: [
     { provider: "openai", status: "connected", source: "Usage API", detail: "Synced 48s ago" },
     { provider: "anthropic", status: "connected", source: "Admin API", detail: "Synced 2m ago" },
@@ -64,9 +64,9 @@ const demoData = {
     {
       name: "Support copilot", provider: "openai", models: ["GPT-5.6 Terra", "Gemini 3.5 Flash-Lite"], primaryModel: "GPT-5.6 Terra", requests: 82000,
       inputTokens: 1476000000, outputTokens: 164000000, spend: 4712.44, bestAlternative: "Gemini 3.5 Flash-Lite", bestProvider: "google", bestCost: 675.68,
-      savings: 4036.76, verifiedSavings: 4036.76, recommendationStatus: "verified", pairedTasks: 42, qualityFloor: 92.6,
-      efficiency: { tasks: 42, successes: 41, successRate: 97.6, attemptsPerTask: 1.07, averageDurationMs: 42100, testsPassRate: 97.6, qualityScore: 96, costPerSuccess: 3.42 },
-      alternativeEfficiency: { tasks: 42, successes: 39, successRate: 92.9, attemptsPerTask: 1.19, averageDurationMs: 18100, testsPassRate: 97.6, qualityScore: 92, costPerSuccess: 0.51 },
+      savings: 4036.76, verifiedSavings: 4036.76, recommendationStatus: "verified", pairedTasks: 120, qualityFloor: 92.5,
+      efficiency: { tasks: 120, successes: 117, successRate: 97.5, attemptsPerTask: 1.07, averageDurationMs: 42100, testsPassRate: 97.5, qualityScore: 96, costPerSuccess: 3.42 },
+      alternativeEfficiency: { tasks: 120, successes: 113, successRate: 94.2, attemptsPerTask: 1.14, averageDurationMs: 18100, testsPassRate: 97.5, qualityScore: 94, costPerSuccess: 0.51 },
     },
     {
       name: "Batch enrichment", provider: "google", models: ["Gemini 3.5 Flash"], primaryModel: "Gemini 3.5 Flash", requests: 140000,
@@ -132,7 +132,7 @@ function renderMode(data) {
   pill.classList.toggle("live", local);
   pill.innerHTML = `<i></i>${local ? "Local engine live" : "Interactive demo"}`;
   document.querySelector("#data-source-note").textContent = local ? "Provider APIs + metadata-only outcomes" : "Demonstration data · launch the CLI for private usage";
-  document.querySelector("#engine-version").textContent = `v${data.version ?? "0.3.0"}`;
+  document.querySelector("#engine-version").textContent = `v${data.version ?? "1.0.0"}`;
   document.querySelector("#last-sync").textContent = local ? relativeTime(data.lastSync) : `Demo refreshed ${relativeTime(data.lastSync)}`;
   const workspace = data.profile?.workspace || (local ? "Local workspace" : "Acme AI");
   document.querySelector(".workspace-switcher b").textContent = workspace;
@@ -210,7 +210,7 @@ function projectRow(project, extended = false) {
   </tr>`;
 }
 
-const statusRank = { verified: 4, needs_eval: 3, price_only: 2, rejected: 1, current_best: 0 };
+const statusRank = { verified: 5, observed: 4, needs_eval: 3, price_only: 2, rejected: 1, current_best: 0 };
 
 function renderProjects(data) {
   const projects = data.projects ?? [];
@@ -226,11 +226,13 @@ function renderProjects(data) {
     return;
   }
   const status = opportunity.recommendationStatus;
-  document.querySelector("#opportunity-status").textContent = status === "verified" ? "Quality verified" : status === "rejected" ? "Quality gate failed" : "Evaluation required";
+  document.querySelector("#opportunity-status").textContent = status === "verified" ? "Quality verified" : status === "observed" ? "Promising · more evidence needed" : status === "rejected" ? "Quality gate failed" : "Evaluation required";
   document.querySelector("#opportunity-title").textContent = status === "verified" ? `${opportunity.name} has a verified cheaper path.` : `${opportunity.name} has a price opportunity.`;
   document.querySelector("#opportunity-copy").textContent = status === "verified"
     ? `${opportunity.bestAlternative} stayed above the quality floor across ${opportunity.pairedTasks} paired local tasks.`
-    : status === "rejected"
+    : status === "observed"
+      ? `${opportunity.bestAlternative} passed the observed gate across ${opportunity.pairedTasks} paired tasks; 30 are required for statistical verification.`
+      : status === "rejected"
       ? `${opportunity.bestAlternative} was cheaper but failed the observed success or test threshold.`
       : `The token math favors ${opportunity.bestAlternative}, but quality has not been verified on paired tasks.`;
   document.querySelector("#opportunity-saving").textContent = money(opportunity.savings, true);
@@ -239,6 +241,7 @@ function renderProjects(data) {
 function recommendationStatus(project) {
   const status = project.recommendationStatus;
   if (status === "verified") return { label: "✓ Quality verified", detail: `${project.pairedTasks} paired tasks · ${percent(project.efficiency?.successRate)} → ${percent(project.alternativeEfficiency?.successRate)}` };
+  if (status === "observed") return { label: "↗ Observed, not verified", detail: `${project.pairedTasks} paired tasks · collect ${Math.max(0, (project.confidence?.minVerified ?? 30) - project.pairedTasks)} more for the confidence gate` };
   if (status === "rejected") return { label: "× Quality gate failed", detail: `${percent(project.alternativeEfficiency?.successRate)} success did not meet the ${percent(project.qualityFloor)} floor` };
   if (status === "needs_eval") return { label: "◌ Needs paired evaluation", detail: "Current efficiency is known; the alternative has not run the same tasks" };
   return { label: "◇ Price estimate only", detail: "No task outcomes yet—do not switch production traffic from price alone" };
@@ -262,7 +265,6 @@ function renderRecommendations(data) {
 
 function renderConnections(data) {
   const profile = data.profile ?? {};
-  document.querySelector("#profile-email").value = profile.email ?? "";
   document.querySelector("#profile-workspace").value = profile.workspace === "Local workspace" ? "" : profile.workspace ?? "";
   const discovery = data.discovery ?? [];
   document.querySelector("#connection-grid").innerHTML = discovery.map((item) => {
@@ -325,7 +327,7 @@ document.querySelector("#onboarding-form").addEventListener("submit", async (eve
   const button = event.currentTarget.querySelector("button");
   button.disabled = true; button.textContent = "Discovering…";
   try {
-    const response = await fetch("/api/onboard", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: document.querySelector("#profile-email").value, workspace: document.querySelector("#profile-workspace").value }) });
+    const response = await fetch("/api/onboard", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ workspace: document.querySelector("#profile-workspace").value }) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? "Could not save workspace");
     render({ ...result, mode: "local" }); showToast("Workspace saved; provider permissions checked");

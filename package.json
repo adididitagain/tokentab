@@ -1,52 +1,97 @@
 {
-  "name": "tokentab",
-  "version": "0.3.0",
-  "description": "Local-first multi-provider LLM cost and task-efficiency dashboard, calculator, and CLI.",
+  "name": "tokentab-ai",
+  "version": "1.0.0",
+  "description": "Private, local-first LLM cost, token, and task-efficiency tracking for OpenAI, Anthropic, Gemini, and custom providers.",
   "license": "MIT",
   "private": false,
+  "author": "Aditya S. Bisht",
+  "keywords": [
+    "llm",
+    "tokens",
+    "cost",
+    "openai",
+    "anthropic",
+    "gemini",
+    "observability",
+    "evals"
+  ],
+  "homepage": "https://tokentab.adityabisht27006.chatgpt.site",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AdityaSBisht/tokentab.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AdityaSBisht/tokentab/issues"
+  },
   "files": [
     "bin",
     "data",
+    "sdk",
     "public/dashboard",
+    "docs",
+    "examples/evals.json",
+    "examples/github-actions.yml",
+    "examples/usage.csv",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md"
   ],
+  "exports": {
+    ".": {
+      "types": "./sdk/index.d.ts",
+      "import": "./sdk/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "tokentab": "./bin/tokentab.mjs"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=20.10.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "overrides": {
+    "esbuild": "0.28.1",
+    "postcss": "8.5.25",
+    "sharp": "0.35.3"
   },
   "scripts": {
     "dev": "WRANGLER_LOG_PATH=.wrangler/wrangler.log vinext dev",
     "build": "WRANGLER_LOG_PATH=.wrangler/wrangler.log vinext build",
     "start": "WRANGLER_LOG_PATH=.wrangler/wrangler.log vinext start",
     "test": "npm run build && node --test tests/*.test.mjs",
+    "test:unit": "node --test tests/*.test.mjs",
     "test:cli": "node --test tests/cli.test.mjs",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "test:python": "python3 -m unittest discover -s python/tests -v",
+    "check:pricing": "node scripts/check-pricing.mjs",
+    "prepack": "node --check bin/tokentab.mjs && node --check sdk/index.mjs",
+    "lint": "eslint tests sdk bin scripts eslint.config.mjs postcss.config.mjs",
     "db:generate": "drizzle-kit generate"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.37.1",
-    "@tailwindcss/postcss": "4.2.1",
+    "@cloudflare/vite-plugin": "1.50.0",
+    "@tailwindcss/postcss": "4.3.3",
     "@types/node": "22.19.19",
-    "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3",
-    "@vitejs/plugin-react": "6.0.2",
-    "@vitejs/plugin-rsc": "0.5.26",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@vitejs/plugin-react": "6.0.5",
+    "@vitejs/plugin-rsc": "0.5.32",
     "drizzle-orm": "0.45.2",
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
-    "eslint-config-next": "16.2.6",
-    "next": "16.2.6",
-    "react": "19.2.6",
-    "react-dom": "19.2.6",
-    "react-server-dom-webpack": "19.2.6",
-    "tailwindcss": "4.2.1",
+    "next": "16.2.12",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-server-dom-webpack": "19.2.8",
+    "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
     "vinext": "0.0.50",
-    "vite": "8.0.13",
-    "wrangler": "4.92.0"
+    "vite": "8.2.0",
+    "wrangler": "4.118.0"
   },
   "type": "module"
 }

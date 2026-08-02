@@ -40,3 +40,6 @@ next-env.d.ts
 /.wrangler/
 /outputs/
 /work/
+/.venv-build/
+/python/dist/
+**/__pycache__/

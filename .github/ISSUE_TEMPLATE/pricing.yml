@@ -1,0 +1,23 @@
+name: Pricing correction
+description: Propose a change backed by an official provider page
+title: "[pricing] "
+labels: [pricing]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Provider and model
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Official pricing URL
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Rates or limits to change
+    validations:
+      required: true

@@ -20,3 +20,22 @@ TokenTab prioritizes text-generation API pricing. Tool fees, image/audio/video
 generation, storage, fine-tuning, cloud marketplace premiums, and negotiated
 enterprise discounts should stay out of the primary model table unless the UI
 gains a clear way to represent them.
+
+## Instrumentation and evals
+
+Provider adapters must be built from documented response usage fields. Never
+serialize prompts, responses, messages, code, credentials, or arbitrary request
+objects. Add synthetic regression tests for every response shape.
+
+Eval assertions must be deterministic and locally scored. A new command that
+sends user content to a provider needs an explicit consent boundary and a test
+that proves content is absent from local state.
+
+Before opening a pull request, run:
+
+```bash
+npm run lint
+npm test
+npm run test:python
+npm audit
+```

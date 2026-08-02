@@ -1,0 +1,22 @@
+{
+  "name": "starter-quality-gate",
+  "project": "starter-eval",
+  "maxTokens": 256,
+  "cases": [
+    {
+      "id": "arithmetic",
+      "input": "Return only the number: what is 17 multiplied by 6?",
+      "expect": { "type": "exact", "value": "102" }
+    },
+    {
+      "id": "json-shape",
+      "input": "Return a valid JSON object with one key named status and the string value ok. No markdown.",
+      "expect": { "type": "json-valid" }
+    },
+    {
+      "id": "instruction-following",
+      "input": "Reply with a sentence that contains the exact phrase TOKEN CHECK.",
+      "expect": { "type": "contains", "value": "TOKEN CHECK" }
+    }
+  ]
+}

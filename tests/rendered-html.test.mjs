@@ -28,7 +28,7 @@ test("server-renders the TokenTab calculator", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>TokenTab — Local LLM Cost Dashboard<\/title>/i);
+  assert.match(html, /<title>TokenTab — LLM Cost &amp; Quality Tracker<\/title>/i);
   assert.match(html, /One dashboard/);
   assert.match(html, /Shape your workload/);
   assert.match(html, /Same workload\. Every model\./);
