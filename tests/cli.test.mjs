@@ -203,7 +203,7 @@ test("runs a consent-gated cross-provider eval without retaining prompts", async
   assert.match(seenBodies.join("\n"), /This prompt must not be stored/);
 
   const state = await readFile(join(stateDir, "state.json"), "utf8");
-  assert.doesNotMatch(state, /This prompt must not be stored|\"four\"/);
+  assert.doesNotMatch(state, /This prompt must not be stored|"four"/);
 });
 
 test("accepts metadata-only usage from any custom provider", async (context) => {
