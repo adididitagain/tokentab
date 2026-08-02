@@ -23,7 +23,9 @@ jobs:
       - name: Publish npm package when this version is new
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if npm view "tokentab-ai@$VERSION" version >/dev/null 2>&1; then
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "NPM_TOKEN is not configured; skipping npm publish"
+          elif npm view "tokentab-ai@$VERSION" version >/dev/null 2>&1; then
             echo "tokentab-ai@$VERSION is already published"
           else
             npm publish --provenance --access public
