@@ -46,7 +46,7 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "tokentab": "./bin/tokentab.mjs"
+    "tokentab": "bin/tokentab.mjs"
   },
   "engines": {
     "node": ">=20.10.0"
