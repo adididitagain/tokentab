@@ -238,6 +238,39 @@ footer div a:hover::after {
   letter-spacing: -0.025em;
 }
 
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 24px;
+}
+
+.hero-actions a {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 0 13px;
+  border: 1px solid var(--ink);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.hero-actions a:first-child {
+  min-width: 205px;
+  background: var(--ink);
+  color: var(--paper-bright);
+}
+
+.hero-actions a:hover {
+  background: var(--lime);
+  color: var(--ink);
+}
+
 .hero-proof {
   display: flex;
   flex-wrap: wrap;

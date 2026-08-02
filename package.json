@@ -1,9 +1,16 @@
 {
   "name": "tokentab",
-  "version": "0.1.0",
-  "description": "Accurate multi-provider LLM API cost calculator and CLI.",
+  "version": "0.2.0",
+  "description": "Local-first multi-provider LLM cost dashboard, calculator, and CLI.",
   "license": "MIT",
-  "private": true,
+  "private": false,
+  "files": [
+    "bin",
+    "data",
+    "public/dashboard",
+    "README.md",
+    "LICENSE"
+  ],
   "bin": {
     "tokentab": "./bin/tokentab.mjs"
   },
@@ -19,12 +26,6 @@
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate"
   },
-  "dependencies": {
-    "drizzle-orm": "0.45.2",
-    "next": "16.2.6",
-    "react": "19.2.6",
-    "react-dom": "19.2.6"
-  },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.37.1",
     "@tailwindcss/postcss": "4.2.1",
@@ -33,9 +34,13 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
     "@vitejs/plugin-rsc": "0.5.26",
+    "drizzle-orm": "0.45.2",
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.2.6",
+    "next": "16.2.6",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
     "react-server-dom-webpack": "19.2.6",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",

@@ -513,7 +513,7 @@ export default function Home() {
     ],
   );
 
-  const cliCommand = `npx tokentab calculate --model ${selectedModel.id} --input ${inputTokens} --cached ${cachedTokens} --output ${outputTokens} --requests ${requests}${billing === "batch" ? " --batch" : ""}`;
+  const cliCommand = "tokentab dashboard";
   const parsedUsage = useMemo(() => parseUsageCsv(usageCsv), [usageCsv]);
   const usageAnalysis = useMemo(
     () => analyzeUsage(parsedUsage.rows),
@@ -603,13 +603,14 @@ export default function Home() {
           <span>tokentab</span>
         </a>
         <nav aria-label="Primary navigation">
+          <a href="/dashboard/index.html">Live dashboard</a>
           <a href="#compare">Compare</a>
           <a href="#optimizer">Optimize</a>
           <a href="#cli">CLI</a>
         </nav>
-        <a className="header-cta" href="#optimizer">
-          <span>Analyze usage</span>
-          <b>Local</b>
+        <a className="header-cta" href="/dashboard/index.html">
+          <span>Open dashboard</span>
+          <b>Demo</b>
         </a>
       </header>
 
@@ -623,20 +624,24 @@ export default function Home() {
         <div className="hero-grid">
           <div>
             <h1>
-              Know the bill
+              One dashboard.
               <br />
-              <em>before the deploy.</em>
+              <em>Every model bill.</em>
             </h1>
           </div>
           <div className="hero-copy">
             <p>
-              Plan the bill, import real usage, and find cheaper model options
-              across OpenAI, Anthropic, and Google.
+              Connect live usage locally, compare every provider, and find the
+              cheaper path before the cloud bill lands.
             </p>
+            <div className="hero-actions">
+              <a href="/dashboard/index.html">Explore live dashboard <span>→</span></a>
+              <a href="#cli">Launch from the CLI</a>
+            </div>
             <div className="hero-proof">
-              <span>No signup</span>
-              <span>Local-only imports</span>
-              <span>USD list prices</span>
+              <span>Keys stay local</span>
+              <span>60-second sync</span>
+              <span>Open source</span>
             </div>
           </div>
         </div>
@@ -1115,18 +1120,18 @@ export default function Home() {
         <div className="cli-copy">
           <span className="step-number inverted">04</span>
           <h2>
-            Same math.
+            One command.
             <br />
-            In your terminal.
+            Full dashboard.
           </h2>
           <p>
-            Zero runtime dependencies. JSON output for CI, shell scripts, and
-            budget gates. The web app and CLI read the same pricing file.
+            The CLI runs the private local engine, syncs provider usage, and
+            opens this interface at 127.0.0.1. Your keys never enter our site.
           </p>
           <div className="cli-badges">
+            <span>Loopback only</span>
+            <span>Keys never saved</span>
             <span>MIT licensed</span>
-            <span>Node 20+</span>
-            <span>Works offline</span>
           </div>
         </div>
         <div className="terminal">
@@ -1151,20 +1156,22 @@ export default function Home() {
             </p>
             <div className="terminal-output">
               <span>
-                MODEL
-                <b>{selectedModel.id}</b>
+                ENGINE
+                <b>local · private</b>
               </span>
               <span>
-                PER REQUEST
-                <b>{formatMoney(breakdown.perRequest)}</b>
+                AUTO SYNC
+                <b>60 seconds</b>
               </span>
               <span>
-                MONTHLY
-                <b>{formatMoney(breakdown.total, true)}</b>
+                BROWSER
+                <b>localhost:3737</b>
               </span>
             </div>
             <p className="terminal-next">
-              <span className="prompt">$</span> tokentab analyze --file usage.csv
+              <span className="prompt">$</span> tokentab connect openai
+              <br />
+              <span className="prompt">$</span> tokentab connect anthropic
             </p>
           </div>
         </div>
@@ -1225,6 +1232,7 @@ export default function Home() {
         </p>
         <div>
           <a href="#top">Calculator ↑</a>
+          <a href="/dashboard/index.html">Dashboard</a>
           <a href="#optimizer">Optimize</a>
           <a href="#cli">CLI</a>
           <a href="#method">Sources</a>

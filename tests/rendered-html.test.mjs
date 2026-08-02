@@ -28,11 +28,11 @@ test("server-renders the TokenTab calculator", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>TokenTab — LLM API Cost Calculator<\/title>/i);
-  assert.match(html, /Know the bill/);
+  assert.match(html, /<title>TokenTab — Local LLM Cost Dashboard<\/title>/i);
+  assert.match(html, /One dashboard/);
   assert.match(html, /Shape your workload/);
   assert.match(html, /Same workload\. Every model\./);
-  assert.match(html, /Same math\./);
+  assert.match(html, /One command\./);
   assert.match(html, /Pricing you can audit\./);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
 });

@@ -33,25 +33,25 @@ export async function generateMetadata(): Promise<Metadata> {
   const socialImage = `${protocol}://${host}/og.png`;
 
   return {
-    title: "TokenTab — LLM API Cost Calculator",
+    title: "TokenTab — Local LLM Cost Dashboard",
     description:
-      "Plan LLM costs, analyze real cross-provider usage locally, and find lower-cost model options across OpenAI, Anthropic, and Google.",
+      "Connect live LLM usage locally, compare provider spend, and find lower-cost model options across OpenAI, Anthropic, and Google.",
     icons: {
       icon: "/favicon.png",
       shortcut: "/favicon.png",
     },
     openGraph: {
-      title: "TokenTab — Know the bill before the deploy",
+      title: "TokenTab — One dashboard for every model bill",
       description:
-        "Plan costs, analyze real usage locally, and compare alternatives across OpenAI, Anthropic, and Google.",
+        "A local-first dashboard, calculator, and CLI for OpenAI, Anthropic, and Google usage.",
       type: "website",
       images: [{ url: socialImage, width: 1731, height: 909 }],
     },
     twitter: {
       card: "summary_large_image",
-      title: "TokenTab — Know the bill before the deploy",
+      title: "TokenTab — One dashboard for every model bill",
       description:
-        "Plan costs, analyze real usage locally, and compare alternatives across OpenAI, Anthropic, and Google.",
+        "A local-first dashboard, calculator, and CLI for OpenAI, Anthropic, and Google usage.",
       images: [socialImage],
     },
   };

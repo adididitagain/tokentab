@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 const cli = new URL("../bin/tokentab.mjs", import.meta.url);
 
-async function run(args) {
-  const { stdout } = await exec(process.execPath, [cli.pathname, ...args]);
+async function run(args, env = {}) {
+  const { stdout } = await exec(process.execPath, [cli.pathname, ...args], {
+    env: { ...process.env, ...env },
+  });
   return stdout;
 }
 
@@ -78,4 +83,34 @@ test("analyzes cross-provider usage and recommends alternatives", async () => {
   assert.equal(result.currentSpend, 6964.34);
   assert.ok(result.potentialSavings > 0);
   assert.ok(result.projects.every((project) => project.bestAlternative));
+});
+
+test("records local events and builds a private dashboard snapshot", async (context) => {
+  const stateDir = await mkdtemp(join(tmpdir(), "tokentab-test-"));
+  context.after(() => rm(stateDir, { recursive: true, force: true }));
+  const env = { TOKENTAB_HOME: stateDir };
+
+  await run([
+    "record",
+    "--project",
+    "Support test",
+    "--model",
+    "gpt-5.6-terra",
+    "--input",
+    "18000",
+    "--cached",
+    "8000",
+    "--output",
+    "2000",
+    "--requests",
+    "100",
+  ], env);
+
+  const snapshot = JSON.parse(await run(["dashboard", "--snapshot"], env));
+  assert.equal(snapshot.mode, "local");
+  assert.equal(snapshot.projects.length, 1);
+  assert.equal(snapshot.projects[0].name, "Support test");
+  assert.equal(snapshot.summary.requests, 100);
+  assert.ok(snapshot.summary.spend > 0);
+  assert.ok(snapshot.summary.savings > 0);
 });

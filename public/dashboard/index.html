@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="TokenTab local cross-provider LLM usage dashboard." />
+    <title>TokenTab — Live LLM Cost Dashboard</title>
+    <link rel="icon" href="/favicon.png" />
+    <link rel="stylesheet" href="/dashboard/dashboard.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="TokenTab home">
+          <span class="brand-mark">T/</span>
+          <span>TOKENTAB</span>
+        </a>
+        <nav aria-label="Dashboard navigation">
+          <button class="nav-item active" data-view="overview">Overview</button>
+          <button class="nav-item" data-view="projects">Projects</button>
+          <button class="nav-item" data-view="optimize">Optimize</button>
+          <button class="nav-item" data-view="connections">Connections</button>
+        </nav>
+        <div class="topbar-actions">
+          <span class="mode-pill" id="mode-pill"><i></i> Detecting local engine</span>
+          <button class="sync-button" id="sync-button" type="button">Sync now ↻</button>
+        </div>
+      </header>
+
+      <aside class="sidebar">
+        <div class="sidebar-label">Workspace</div>
+        <button class="workspace-switcher" type="button">
+          <span class="workspace-avatar">AC</span>
+          <span><b>Acme AI</b><small>All projects</small></span>
+          <span>⌄</span>
+        </button>
+
+        <div class="sidebar-section">
+          <span class="sidebar-label">Connected spend</span>
+          <div id="sidebar-providers" class="sidebar-providers"></div>
+        </div>
+
+        <div class="sidebar-section local-card">
+          <span class="local-icon">⌂</span>
+          <div>
+            <b>Local-first</b>
+            <p>Credentials and raw usage stay on this machine.</p>
+          </div>
+        </div>
+
+        <div class="sidebar-footer">
+          <span>TokenTab local engine</span>
+          <b id="engine-version">v0.2.0</b>
+        </div>
+      </aside>
+
+      <main class="dashboard-main">
+        <section class="view active" id="view-overview">
+          <div class="page-heading">
+            <div>
+              <span class="eyebrow"><i></i> Unified LLM spend</span>
+              <h1>One dashboard.<br /><em>Every model bill.</em></h1>
+            </div>
+            <div class="heading-meta">
+              <span>Last synchronized</span>
+              <b id="last-sync">Waiting for engine…</b>
+              <small>Auto-refreshes every 60 seconds</small>
+            </div>
+          </div>
+
+          <div class="period-row">
+            <div class="period-tabs" role="group" aria-label="Dashboard period">
+              <button type="button" data-period="7">7 days</button>
+              <button type="button" class="active" data-period="30">30 days</button>
+              <button type="button" data-period="mtd">Month to date</button>
+            </div>
+            <span id="data-source-note">Combining provider APIs and local events</span>
+          </div>
+
+          <div class="metric-grid">
+            <article class="metric-card primary">
+              <span>Current spend</span>
+              <strong id="metric-spend">$0.00</strong>
+              <div><b id="metric-spend-delta">—</b><small> imported period</small></div>
+            </article>
+            <article class="metric-card">
+              <span>Projected month</span>
+              <strong id="metric-projected">$0.00</strong>
+              <div><b id="metric-budget">—</b><small> of $10k budget</small></div>
+            </article>
+            <article class="metric-card">
+              <span>Requests</span>
+              <strong id="metric-requests">0</strong>
+              <div><b id="metric-cache">0%</b><small> cache hit rate</small></div>
+            </article>
+            <article class="metric-card saving">
+              <span>Possible savings</span>
+              <strong id="metric-savings">$0.00</strong>
+              <div><b id="metric-savings-rate">0%</b><small> price-only opportunity</small></div>
+            </article>
+          </div>
+
+          <div class="overview-grid">
+            <article class="panel spend-panel">
+              <div class="panel-heading">
+                <div><span>Daily spend</span><b>All providers</b></div>
+                <div class="legend" id="chart-legend"></div>
+              </div>
+              <div class="chart-y-axis"><span>$500</span><span>$250</span><span>$0</span></div>
+              <div class="spend-chart" id="spend-chart" aria-label="Daily provider spend chart"></div>
+            </article>
+
+            <article class="panel provider-panel">
+              <div class="panel-heading">
+                <div><span>Provider split</span><b>Current period</b></div>
+                <span id="provider-total">$0 total</span>
+              </div>
+              <div class="provider-donut" id="provider-donut">
+                <div><strong id="donut-total">$0</strong><span>Total</span></div>
+              </div>
+              <div class="provider-breakdown" id="provider-breakdown"></div>
+            </article>
+          </div>
+
+          <div class="lower-grid">
+            <article class="panel project-panel">
+              <div class="panel-heading">
+                <div><span>Highest-spend projects</span><b>Where the bill goes</b></div>
+                <button type="button" data-jump="projects">View all →</button>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Project</th><th>Models</th><th>Requests</th><th>Spend</th></tr></thead>
+                  <tbody id="overview-projects"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="panel opportunity-panel">
+              <div class="opportunity-kicker">Top opportunity</div>
+              <h2 id="opportunity-title">Waiting for usage</h2>
+              <p id="opportunity-copy">Connect a provider or record local events to unlock recommendations.</p>
+              <div class="opportunity-saving"><span>Potential monthly saving</span><strong id="opportunity-saving">$0</strong></div>
+              <button type="button" data-jump="optimize">Review recommendation →</button>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-projects">
+          <div class="subpage-heading"><span>Projects</span><h1>Spend, attributed.</h1><p>Every connected vendor normalized into one project ledger.</p></div>
+          <div class="panel full-table-panel">
+            <div class="panel-heading"><div><span>Project ledger</span><b id="project-count">0 active projects</b></div><input id="project-search" type="search" placeholder="Search projects…" /></div>
+            <div class="table-scroll"><table><thead><tr><th>Project</th><th>Provider</th><th>Models</th><th>Requests</th><th>Input</th><th>Output</th><th>Spend</th></tr></thead><tbody id="projects-table"></tbody></table></div>
+          </div>
+        </section>
+
+        <section class="view" id="view-optimize">
+          <div class="subpage-heading"><span>Optimize</span><h1>Spend less.<br />Keep the workload.</h1><p>Price-only alternatives that preserve context, output and processing requirements.</p></div>
+          <div class="recommendations" id="recommendations"></div>
+          <p class="quality-note">TokenTab does not treat model quality as equivalent. Benchmark quality and latency before switching production traffic.</p>
+        </section>
+
+        <section class="view" id="view-connections">
+          <div class="subpage-heading"><span>Connections</span><h1>Bring every bill.<br />Keep every key.</h1><p>The local engine reads provider credentials from environment variables. Secrets are never written to TokenTab state.</p></div>
+          <div class="connection-grid" id="connection-grid"></div>
+          <article class="terminal-guide">
+            <div class="terminal-title"><span></span><span></span><span></span><b>tokentab — local setup</b></div>
+            <pre><code><span>$</span> export OPENAI_ADMIN_KEY="…"
+<span>$</span> export ANTHROPIC_ADMIN_KEY="…"
+<span>$</span> tokentab connect openai
+<span>$</span> tokentab connect anthropic
+<span>$</span> tokentab dashboard</code></pre>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+    <script src="/dashboard/dashboard.js" defer></script>
+  </body>
+</html>
