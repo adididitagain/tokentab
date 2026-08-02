@@ -1,7 +1,7 @@
 {
   "name": "tokentab",
-  "version": "0.2.0",
-  "description": "Local-first multi-provider LLM cost dashboard, calculator, and CLI.",
+  "version": "0.3.0",
+  "description": "Local-first multi-provider LLM cost and task-efficiency dashboard, calculator, and CLI.",
   "license": "MIT",
   "private": false,
   "files": [

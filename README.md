@@ -2,19 +2,20 @@
 
 **One dashboard. Every model bill.**
 
-TokenTab is a local-first LLM cost dashboard, calculator, and CLI for OpenAI,
-Anthropic, and Google. The CLI collects usage on your machine and opens a full
-browser dashboard at `127.0.0.1`; provider credentials and raw events never
-need to pass through a TokenTab server.
+TokenTab is a local-first LLM cost and efficiency dashboard. It discovers
+separately authorized providers, normalizes usage from any AI vendor, and
+measures cost per successful task without collecting prompts or responses.
 
 ## Why this one
 
 - Current model IDs and auditable USD list prices
 - Local browser dashboard launched by the CLI
 - OpenAI Usage API and Anthropic Admin API connectors
-- Per-request local event ingestion for any provider
+- One local workspace onboarding flow with truthful per-provider consent
+- Universal metadata ingestion for any provider or custom model
 - Provider, model, and project spend attribution
-- Price-only alternative recommendations
+- Quality-aware recommendations from paired task outcomes
+- Success rate, retries, latency, tests, quality, and cost per successful task
 - Uncached input, cache-read, output, batch, and long-context math
 - Historical cross-provider CSV analysis as a fallback
 - JSON output for CI, budget gates, and shell scripts
@@ -34,6 +35,19 @@ tokentab dashboard
 The command opens the same dashboard UI locally at
 [http://127.0.0.1:3737](http://127.0.0.1:3737). Use another port with
 `--port`, or start without opening a browser using `--no-open`.
+
+### One workspace, separate provider consent
+
+An email labels the local TokenTab workspace; it does not grant access to an AI
+account. TokenTab then discovers credentials already present in the process and
+checks each provider independently:
+
+```bash
+tokentab onboard --email dev@example.com --workspace "Acme AI"
+```
+
+The email, provider state, and usage history stay in the local TokenTab state
+file. Provider secrets remain in environment variables and are never persisted.
 
 ### Live provider connections
 
@@ -77,6 +91,42 @@ curl -X POST http://127.0.0.1:3737/api/ingest \
 ```
 
 The local server binds only to `127.0.0.1`.
+
+### Effective cost, not cheap tokens
+
+Attach metadata-only outcomes to requests or evaluation runs:
+
+```bash
+tokentab record \
+  --project support-copilot \
+  --model gpt-5.6-terra \
+  --input 18000 \
+  --output 2000 \
+  --task eval-42 \
+  --success \
+  --attempts 1 \
+  --duration-ms 42000 \
+  --quality 96 \
+  --tests-passed
+```
+
+Run the same anonymous task IDs through an alternative model. After at least
+three paired tasks, TokenTab verifies a switch only when the alternative stays
+within five percentage points of the current success rate and does not reduce
+the observed test pass rate. Otherwise the dashboard labels it as a price-only
+estimate, needing evaluation, or rejected by the quality gate.
+
+Raw `prompt`, `response`, `messages`, `content`, and `code` fields are rejected
+by the local ingestion API. Only task IDs and aggregate outcome measurements are
+stored.
+
+For a provider outside the bundled pricing catalog, include its name, model,
+and reported cost:
+
+```bash
+tokentab record --provider groq --model llama-custom --cost 0.04 \
+  --project router --task job-42 --success
+```
 
 ## Calculator CLI
 
@@ -124,10 +174,9 @@ project,provider,model,requests,input_tokens,cached_tokens,output_tokens,billing
 otherwise TokenTab models current spend from its pricing catalog. CSV processing
 is local, but it is a fallback—the live local dashboard is the primary product.
 
-Alternative recommendations preserve request volume, cache usage, batch mode,
-and context requirements. They intentionally make no claim that model quality
-is equivalent; benchmark quality and latency before switching production
-traffic.
+Price estimates preserve request volume, cache usage, batch mode, and context
+requirements. Quality claims appear only when paired local outcomes pass the
+success and test gates.
 
 ## Hosted web app
 
@@ -161,6 +210,10 @@ output         = output / 1,000,000 × output rate
 ```
 
 Long-context and batch multipliers are applied before request volume.
+
+```text
+effective cost = tracked model spend / successful tasks
+```
 
 ## Contributing
 

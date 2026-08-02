@@ -39,7 +39,11 @@ function parseArgs(argv) {
       key === "json" ||
       key === "help" ||
       key === "no-open" ||
-      key === "snapshot"
+      key === "snapshot" ||
+      key === "success" ||
+      key === "failed" ||
+      key === "tests-passed" ||
+      key === "tests-failed"
     ) {
       flags[key] = true;
       continue;
@@ -287,8 +291,13 @@ function analyzeUsage(rows) {
 
 function defaultState() {
   return {
-    version: 1,
+    version: 2,
     lastSync: null,
+    profile: {
+      email: null,
+      workspace: "Local workspace",
+      updatedAt: null,
+    },
     connections: {
       openai: { status: "not_connected", source: "Usage API", detail: "Set OPENAI_ADMIN_KEY" },
       anthropic: { status: "not_connected", source: "Admin API", detail: "Set ANTHROPIC_ADMIN_KEY" },
@@ -298,12 +307,69 @@ function defaultState() {
   };
 }
 
+function discoverProviders(state) {
+  const native = [
+    {
+      provider: "openai",
+      label: "OpenAI API",
+      authorization: "Organization Admin key",
+      credential: "OPENAI_ADMIN_KEY",
+      detected: Boolean(process.env.OPENAI_ADMIN_KEY),
+    },
+    {
+      provider: "anthropic",
+      label: "Anthropic API",
+      authorization: "Organization Admin key",
+      credential: "ANTHROPIC_ADMIN_KEY",
+      detected: Boolean(process.env.ANTHROPIC_ADMIN_KEY),
+    },
+    {
+      provider: "google",
+      label: "Gemini / Google",
+      authorization: "Per-response local event feed",
+      credential: "POST /api/ingest",
+      detected: state.events.some((event) => event.provider === "google"),
+    },
+  ];
+  const custom = Object.entries(state.connections)
+    .filter(([provider]) => !native.some((item) => item.provider === provider))
+    .map(([provider, connection]) => ({
+      provider,
+      label: provider,
+      authorization: "Universal metadata adapter",
+      credential: "provider + model + cost_usd",
+      detected: ["connected", "local_feed"].includes(connection.status),
+    }));
+  return [
+    ...native.map((item) => ({
+      ...item,
+      status: state.connections[item.provider]?.status ?? "not_connected",
+      detail: state.connections[item.provider]?.detail ?? "",
+    })),
+    ...custom.map((item) => ({
+      ...item,
+      status: state.connections[item.provider]?.status ?? "local_feed",
+      detail: state.connections[item.provider]?.detail ?? "Receiving metadata-only events",
+    })),
+    {
+      provider: "universal",
+      label: "Any other AI provider",
+      authorization: "Universal metadata adapter",
+      credential: "provider + model + cost_usd",
+      detected: custom.length > 0,
+      status: custom.length > 0 ? "local_feed" : "available",
+      detail: "OpenRouter, Groq, Mistral, Together, Bedrock, Azure, or any custom model",
+    },
+  ];
+}
+
 async function loadState() {
   try {
     const state = JSON.parse(await readFile(stateFile, "utf8"));
     return {
       ...defaultState(),
       ...state,
+      profile: { ...defaultState().profile, ...(state.profile ?? {}) },
       connections: { ...defaultState().connections, ...(state.connections ?? {}) },
       events: Array.isArray(state.events) ? state.events : [],
     };
@@ -319,8 +385,17 @@ async function saveState(state) {
 }
 
 function normalizeEvent(input, source = "local") {
+  const rawContentFields = ["prompt", "response", "content", "messages", "code"]
+    .filter((field) => input[field] !== undefined);
+  if (rawContentFields.length) {
+    throw new Error(`Raw content is not accepted (${rawContentFields.join(", ")}). Send metadata only.`);
+  }
   const model = models.find((candidate) => candidate.id === input.model);
-  if (!model) throw new Error(`Unknown model "${input.model ?? ""}"`);
+  const reported = Number(input.cost_usd ?? input.reportedCost);
+  const customProvider = String(input.provider ?? "").trim().toLowerCase();
+  if (!model && (!customProvider || !Number.isFinite(reported) || reported < 0)) {
+    throw new Error(`Unknown model "${input.model ?? ""}". Custom models require provider and cost_usd.`);
+  }
   const requests = parseNumber(input.requests ?? 1, "requests");
   if (requests < 1) throw new Error("requests must be at least 1");
   const inputTokens = parseNumber(input.input_tokens ?? input.inputTokens ?? 0, "input");
@@ -329,14 +404,52 @@ function normalizeEvent(input, source = "local") {
     inputTokens,
   );
   const outputTokens = parseNumber(input.output_tokens ?? input.outputTokens ?? 0, "output");
-  const reported = Number(input.cost_usd ?? input.reportedCost);
   const timestamp = new Date(input.timestamp ?? Date.now());
   if (Number.isNaN(timestamp.getTime())) throw new Error("timestamp must be a valid date");
+  const hasOutcome = [
+    "task", "taskId", "tasks", "success", "successes", "failed", "attempts",
+    "duration_ms", "durationMs", "quality", "qualityScore", "tests_passed", "testsPassed",
+  ].some((field) => input[field] !== undefined);
+  let outcome = null;
+  if (hasOutcome) {
+    const tasks = parseNumber(input.tasks ?? 1, "tasks");
+    if (tasks < 1) throw new Error("tasks must be at least 1 when recording an outcome");
+    const explicitSuccess = input.success === true || String(input.success).toLowerCase() === "true";
+    const explicitFailure = input.failed === true || String(input.failed).toLowerCase() === "true" || input.success === false;
+    const successes = input.successes !== undefined
+      ? parseNumber(input.successes, "successes")
+      : explicitFailure
+        ? 0
+        : explicitSuccess
+          ? tasks
+          : 0;
+    if (successes > tasks) throw new Error("successes cannot exceed tasks");
+    const attempts = parseNumber(input.attempts ?? tasks, "attempts");
+    if (attempts < tasks) throw new Error("attempts cannot be lower than tasks");
+    const durationMs = parseNumber(input.duration_ms ?? input.durationMs ?? 0, "duration-ms");
+    const qualityValue = input.quality ?? input.qualityScore;
+    const qualityScore = qualityValue === undefined ? null : parseNumber(qualityValue, "quality");
+    if (qualityScore !== null && qualityScore > 100) throw new Error("quality must be between 0 and 100");
+    const testsValue = input.tests_passed ?? input.testsPassed;
+    outcome = {
+      taskId: String(input.task ?? input.taskId ?? "").trim() || null,
+      tasks,
+      successes,
+      attempts,
+      durationMs,
+      qualityScore,
+      testsPassed: testsValue === undefined
+        ? null
+        : typeof testsValue === "boolean"
+          ? testsValue
+          : String(testsValue).toLowerCase() === "true",
+    };
+  }
   return {
     id: input.id ?? `${source}-${timestamp.getTime()}-${Math.random().toString(36).slice(2, 9)}`,
     timestamp: timestamp.toISOString(),
-    provider: model.provider,
-    model: model.id,
+    provider: model?.provider ?? customProvider,
+    model: model?.id ?? String(input.model).trim(),
     project: String(input.project ?? "Unassigned").trim() || "Unassigned",
     requests,
     inputTokens,
@@ -344,16 +457,48 @@ function normalizeEvent(input, source = "local") {
     outputTokens,
     batch: Boolean(input.batch),
     reportedCost: Number.isFinite(reported) && reported >= 0 ? reported : null,
+    outcome,
     source,
   };
 }
 
 function eventCost(event, candidateModel) {
   const currentModel = candidateModel ?? models.find((model) => model.id === event.model);
+  if (event.reportedCost !== null && event.reportedCost !== undefined && !candidateModel) {
+    return event.reportedCost;
+  }
   if (!currentModel) return 0;
-  return event.reportedCost !== null && event.reportedCost !== undefined && !candidateModel
-    ? event.reportedCost
-    : costForUsage(currentModel, event);
+  return costForUsage(currentModel, event);
+}
+
+function outcomeMetrics(rows) {
+  const tracked = rows.filter((event) => event.outcome);
+  const tasks = tracked.reduce((sum, event) => sum + event.outcome.tasks, 0);
+  const successes = tracked.reduce((sum, event) => sum + event.outcome.successes, 0);
+  const attempts = tracked.reduce((sum, event) => sum + event.outcome.attempts, 0);
+  const totalDurationMs = tracked.reduce((sum, event) => sum + event.outcome.durationMs, 0);
+  const trackedSpend = tracked.reduce((sum, event) => sum + eventCost(event), 0);
+  const qualityRows = tracked.filter((event) => event.outcome.qualityScore !== null);
+  const qualityWeight = qualityRows.reduce((sum, event) => sum + event.outcome.tasks, 0);
+  const tests = tracked.filter((event) => event.outcome.testsPassed !== null);
+  const testedTasks = tests.reduce((sum, event) => sum + event.outcome.tasks, 0);
+  const pairedTaskIds = [...new Set(tracked.map((event) => event.outcome.taskId).filter(Boolean))];
+  return {
+    tasks,
+    successes,
+    successRate: tasks ? successes / tasks * 100 : null,
+    attemptsPerTask: tasks ? attempts / tasks : null,
+    averageDurationMs: tasks ? totalDurationMs / tasks : null,
+    qualityScore: qualityWeight
+      ? qualityRows.reduce((sum, event) => sum + event.outcome.qualityScore * event.outcome.tasks, 0) / qualityWeight
+      : null,
+    testsPassRate: testedTasks
+      ? tests.filter((event) => event.outcome.testsPassed).reduce((sum, event) => sum + event.outcome.tasks, 0) / testedTasks * 100
+      : null,
+    trackedSpend,
+    costPerSuccess: successes ? trackedSpend / successes : null,
+    pairedTaskIds,
+  };
 }
 
 function buildDashboard(state) {
@@ -363,7 +508,7 @@ function buildDashboard(state) {
   start.setUTCHours(0, 0, 0, 0);
   const events = state.events
     .filter((event) => new Date(event.timestamp) >= start)
-    .filter((event) => models.some((model) => model.id === event.model));
+    .filter((event) => models.some((model) => model.id === event.model) || Number.isFinite(event.reportedCost));
 
   const providerTotals = new Map([["openai", 0], ["anthropic", 0], ["google", 0]]);
   const projectGroups = new Map();
@@ -381,7 +526,7 @@ function buildDashboard(state) {
     const spend = eventCost(event);
     providerTotals.set(event.provider, (providerTotals.get(event.provider) ?? 0) + spend);
     const date = event.timestamp.slice(0, 10);
-    if (daily.has(date)) daily.get(date)[event.provider] += spend;
+    if (daily.has(date)) daily.get(date)[event.provider] = (daily.get(date)[event.provider] ?? 0) + spend;
     projectGroups.set(event.project, [...(projectGroups.get(event.project) ?? []), event]);
     cachedTokens += event.cachedTokens;
     inputTokens += event.inputTokens;
@@ -389,22 +534,51 @@ function buildDashboard(state) {
 
   const projects = [...projectGroups.entries()].map(([name, rows]) => {
     const spend = rows.reduce((sum, event) => sum + eventCost(event), 0);
-    const candidates = models
-      .filter((candidate) => rows.every((event) => {
+    const knownRows = rows.filter((event) => models.some((model) => model.id === event.model));
+    const spendByModel = new Map();
+    rows.forEach((event) => spendByModel.set(event.model, (spendByModel.get(event.model) ?? 0) + eventCost(event)));
+    const primaryModelId = [...spendByModel.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] ?? rows[0]?.model;
+    const primaryModel = models.find((model) => model.id === primaryModelId);
+    const candidates = knownRows.length === rows.length ? models
+      .filter((candidate) => candidate.id !== primaryModelId)
+      .filter((candidate) => knownRows.every((event) => {
         const averageInput = event.inputTokens / Math.max(1, event.requests);
         const averageOutput = event.outputTokens / Math.max(1, event.requests);
         return averageInput + averageOutput <= candidate.context && averageOutput <= candidate.maxOutput;
       }))
       .map((candidate) => ({
         model: candidate,
-        cost: rows.reduce((sum, event) => sum + eventCost(event, candidate), 0),
+        cost: knownRows.reduce((sum, event) => sum + eventCost(event, candidate), 0),
       }))
-      .sort((left, right) => left.cost - right.cost);
+      .sort((left, right) => left.cost - right.cost) : [];
     const best = candidates[0] ?? null;
     const currentModels = [...new Set(rows.map((event) => event.model))]
-      .map((id) => models.find((model) => model.id === id))
-      .filter(Boolean);
+      .map((id) => models.find((model) => model.id === id) ?? {
+        id,
+        name: id,
+        provider: rows.find((event) => event.model === id)?.provider ?? "custom",
+      });
     const providers = [...new Set(currentModels.map((model) => model.provider))];
+    const currentEfficiency = outcomeMetrics(rows.filter((event) => event.model === primaryModelId));
+    const alternativeEfficiency = best
+      ? outcomeMetrics(rows.filter((event) => event.model === best.model.id))
+      : outcomeMetrics([]);
+    const pairedTasks = best
+      ? currentEfficiency.pairedTaskIds.filter((taskId) => alternativeEfficiency.pairedTaskIds.includes(taskId)).length
+      : 0;
+    const priceSavings = Math.max(0, spend - (best?.cost ?? spend));
+    const qualityFloor = currentEfficiency.successRate === null
+      ? null
+      : Math.max(0, currentEfficiency.successRate - 5);
+    let recommendationStatus = priceSavings > 0 ? "price_only" : "current_best";
+    if (priceSavings > 0 && currentEfficiency.tasks > 0) recommendationStatus = "needs_eval";
+    if (priceSavings > 0 && pairedTasks >= 3 && alternativeEfficiency.successRate !== null) {
+      const successPasses = qualityFloor === null || alternativeEfficiency.successRate >= qualityFloor;
+      const testsPass = currentEfficiency.testsPassRate === null
+        || (alternativeEfficiency.testsPassRate !== null
+          && alternativeEfficiency.testsPassRate >= currentEfficiency.testsPassRate);
+      recommendationStatus = successPasses && testsPass ? "verified" : "rejected";
+    }
     return {
       name,
       provider: providers.length === 1 ? providers[0] : currentModels[0]?.provider ?? "openai",
@@ -413,23 +587,34 @@ function buildDashboard(state) {
       inputTokens: rows.reduce((sum, event) => sum + event.inputTokens, 0),
       outputTokens: rows.reduce((sum, event) => sum + event.outputTokens, 0),
       spend,
+      primaryModel: primaryModel?.name ?? primaryModelId,
       bestAlternative: best?.model.name ?? null,
       bestProvider: best?.model.provider ?? null,
       bestCost: best?.cost ?? spend,
-      savings: Math.max(0, spend - (best?.cost ?? spend)),
+      savings: priceSavings,
+      verifiedSavings: recommendationStatus === "verified" ? priceSavings : 0,
+      recommendationStatus,
+      pairedTasks,
+      qualityFloor,
+      efficiency: currentEfficiency,
+      alternativeEfficiency,
     };
   }).sort((left, right) => right.spend - left.spend);
 
   const spend = projects.reduce((sum, project) => sum + project.spend, 0);
   const savings = projects.reduce((sum, project) => sum + project.savings, 0);
+  const verifiedSavings = projects.reduce((sum, project) => sum + project.verifiedSavings, 0);
   const requests = projects.reduce((sum, project) => sum + project.requests, 0);
+  const efficiency = outcomeMetrics(events);
   const activeDates = new Set(events.map((event) => event.timestamp.slice(0, 10))).size;
   const projected = activeDates > 0 ? spend / Math.max(1, activeDates) * 30 : 0;
 
   return {
     mode: "local",
-    version: "0.2.0",
+    version: "0.3.0",
     lastSync: state.lastSync,
+    profile: state.profile,
+    discovery: discoverProviders(state),
     connections: Object.entries(state.connections).map(([provider, connection]) => ({ provider, ...connection })),
     summary: {
       spend,
@@ -437,6 +622,12 @@ function buildDashboard(state) {
       requests,
       cacheRate: inputTokens ? cachedTokens / inputTokens * 100 : 0,
       savings,
+      verifiedSavings,
+      trackedTasks: efficiency.tasks,
+      successfulTasks: efficiency.successes,
+      successRate: efficiency.successRate,
+      costPerSuccess: efficiency.costPerSuccess,
+      verifiedRecommendations: projects.filter((project) => project.recommendationStatus === "verified").length,
       budget: Number(process.env.TOKENTAB_MONTHLY_BUDGET ?? 10000),
       spendDelta: null,
     },
@@ -521,7 +712,7 @@ async function syncAnthropic(state) {
     headers: {
       "x-api-key": key,
       "anthropic-version": "2023-06-01",
-      "user-agent": "TokenTab/0.2.0 (https://github.com/tokentab)",
+      "user-agent": "TokenTab/0.3.0 (https://github.com/tokentab)",
     },
   });
   const nextEvents = [];
@@ -612,6 +803,34 @@ async function serveDashboard(flags) {
         response.end(JSON.stringify({ ok: true, lastSync: state.lastSync }));
         return;
       }
+      if (request.method === "POST" && url.pathname === "/api/onboard") {
+        const payload = await readRequestBody(request);
+        const email = String(payload.email ?? "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          throw new Error("Enter a valid email address");
+        }
+        const state = await loadState();
+        state.profile = {
+          email,
+          workspace: String(payload.workspace ?? "").trim() || email.split("@")[0],
+          updatedAt: new Date().toISOString(),
+        };
+        await syncProviders(state);
+        response.writeHead(200, apiHeaders());
+        response.end(JSON.stringify(buildDashboard(state)));
+        return;
+      }
+      if (request.method === "POST" && url.pathname === "/api/connect") {
+        const payload = await readRequestBody(request);
+        const provider = String(payload.provider ?? "").trim().toLowerCase();
+        if (!["openai", "anthropic", "google"].includes(provider)) {
+          throw new Error("This provider uses the universal local event adapter");
+        }
+        const state = await syncProviders(await loadState(), provider);
+        response.writeHead(200, apiHeaders());
+        response.end(JSON.stringify(buildDashboard(state)));
+        return;
+      }
       if (request.method === "POST" && url.pathname === "/api/ingest") {
         const payload = await readRequestBody(request);
         const state = await loadState();
@@ -622,6 +841,15 @@ async function serveDashboard(flags) {
         if (events.some((event) => event.provider === "google")) {
           state.connections.google = { status: "local_feed", source: "Local event feed", detail: "Receiving Gemini usage" };
         }
+        events.forEach((event) => {
+          if (!["openai", "anthropic", "google"].includes(event.provider)) {
+            state.connections[event.provider] = {
+              status: "local_feed",
+              source: "Universal metadata adapter",
+              detail: `Receiving ${event.provider} usage`,
+            };
+          }
+        });
         await saveState(state);
         response.writeHead(202, apiHeaders());
         response.end(JSON.stringify({ accepted: events.length }));
@@ -687,6 +915,7 @@ USAGE
   tokentab compare --input <tokens> --output <tokens> [options]
   tokentab analyze --file <usage.csv> [--json]
   tokentab dashboard [--port 3737] [--no-open]
+  tokentab onboard --email <address> [--workspace <name>]
   tokentab connect <openai|anthropic|google>
   tokentab record --model <id> --input <tokens> --output <tokens> [options]
   tokentab models [--json]
@@ -698,6 +927,14 @@ OPTIONS
   --providers <list>   Comma-separated provider filter for compare
   --file <path>        Cross-provider usage CSV for analyze
   --project <name>     Project label for local usage records
+  --provider <name>    Provider name for a custom model with --cost
+  --task <id>          Anonymous task ID used to pair model evaluations
+  --success            Mark the task outcome successful
+  --failed             Mark the task outcome unsuccessful
+  --attempts <count>   Attempts needed to finish the task
+  --duration-ms <ms>   Total task duration in milliseconds
+  --quality <0-100>    Optional user or test quality score
+  --tests-passed       Mark local tests as passing
   --port <number>      Local dashboard port, default 3737
   --no-open            Start dashboard without opening the browser
   --snapshot           Print local dashboard data and exit
@@ -708,8 +945,11 @@ EXAMPLE
     --output 2000 --requests 12000
 
   export OPENAI_ADMIN_KEY="..."
-  tokentab connect openai
+  tokentab onboard --email dev@example.com --workspace "Acme AI"
   tokentab dashboard
+
+  tokentab record --project agent --model gpt-5.6-terra --input 18000 \
+    --output 2000 --task eval-42 --success --attempts 1 --tests-passed
 `);
 }
 
@@ -813,6 +1053,7 @@ try {
     const state = await loadState();
     const event = normalizeEvent({
       model: flags.model,
+      provider: flags.provider,
       project: flags.project,
       requests: flags.requests,
       input_tokens: flags.input,
@@ -821,15 +1062,51 @@ try {
       batch: Boolean(flags.batch),
       cost_usd: flags.cost,
       timestamp: flags.timestamp,
+      task: flags.task,
+      tasks: flags.tasks,
+      successes: flags.successes,
+      success: flags.success ? true : flags.failed ? false : undefined,
+      failed: flags.failed ? true : undefined,
+      attempts: flags.attempts,
+      duration_ms: flags["duration-ms"],
+      quality: flags.quality,
+      tests_passed: flags["tests-passed"] ? true : flags["tests-failed"] ? false : undefined,
     });
     state.events.push(event);
     state.lastSync = new Date().toISOString();
     if (event.provider === "google") {
       state.connections.google = { status: "local_feed", source: "Local event feed", detail: "Receiving Gemini usage" };
     }
+    if (!["openai", "anthropic", "google"].includes(event.provider)) {
+      state.connections[event.provider] = { status: "local_feed", source: "Universal metadata adapter", detail: `Receiving ${event.provider} usage` };
+    }
     await saveState(state);
     if (flags.json) console.log(JSON.stringify(event, null, 2));
     else console.log(`Recorded ${event.requests} ${event.provider} request${event.requests === 1 ? "" : "s"} for ${event.project}.`);
+    process.exit(0);
+  }
+
+  if (command === "onboard") {
+    const email = String(flags.email ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error("Enter a valid email with --email");
+    }
+    const state = await loadState();
+    state.profile = {
+      email,
+      workspace: String(flags.workspace ?? "").trim() || email.split("@")[0],
+      updatedAt: new Date().toISOString(),
+    };
+    await syncProviders(state);
+    const discovery = discoverProviders(state);
+    if (flags.json) {
+      console.log(JSON.stringify({ profile: state.profile, providers: discovery }, null, 2));
+    } else {
+      const detected = discovery.filter((provider) => provider.detected).map((provider) => provider.label);
+      console.log(`Workspace ${state.profile.workspace} saved locally for ${email}.`);
+      console.log(detected.length ? `Detected: ${detected.join(", ")}.` : "No provider credentials detected yet.");
+      console.log("Your email labels this workspace; every provider still requires its own authorization.");
+    }
     process.exit(0);
   }
 

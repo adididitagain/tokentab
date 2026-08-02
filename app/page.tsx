@@ -631,8 +631,8 @@ export default function Home() {
           </div>
           <div className="hero-copy">
             <p>
-              Connect live usage locally, compare every provider, and find the
-              cheaper path before the cloud bill lands.
+              Discover every provider locally, then compare what matters:
+              cost per successful task—not merely cost per token.
             </p>
             <div className="hero-actions">
               <a href="/dashboard/index.html">Explore live dashboard <span>→</span></a>
@@ -640,7 +640,7 @@ export default function Home() {
             </div>
             <div className="hero-proof">
               <span>Keys stay local</span>
-              <span>60-second sync</span>
+              <span>Quality-aware</span>
               <span>Open source</span>
             </div>
           </div>
@@ -1111,8 +1111,8 @@ export default function Home() {
         )}
         <p className="optimizer-footnote">
           Price comparison preserves each row’s request volume, cache usage,
-          batch mode, and context requirements. Model quality is intentionally
-          not treated as equivalent—benchmark before switching.
+          batch mode, and context requirements. Launch the local dashboard to
+          add private outcome telemetry and verify quality before switching.
         </p>
       </section>
 
@@ -1125,8 +1125,9 @@ export default function Home() {
             Full dashboard.
           </h2>
           <p>
-            The CLI runs the private local engine, syncs provider usage, and
-            opens this interface at 127.0.0.1. Your keys never enter our site.
+            The CLI discovers separately authorized providers, records anonymous
+            task outcomes, and opens this interface at 127.0.0.1. Your keys and
+            workload content never enter our site.
           </p>
           <div className="cli-badges">
             <span>Loopback only</span>
@@ -1164,14 +1165,14 @@ export default function Home() {
                 <b>60 seconds</b>
               </span>
               <span>
-                BROWSER
-                <b>localhost:3737</b>
+                EFFICIENCY
+                <b>cost / success</b>
               </span>
             </div>
             <p className="terminal-next">
-              <span className="prompt">$</span> tokentab connect openai
+              <span className="prompt">$</span> tokentab onboard --email dev@example.com
               <br />
-              <span className="prompt">$</span> tokentab connect anthropic
+              <span className="prompt">$</span> tokentab record --model gpt-5.6-terra --cost 0.31 --task eval-42 --success
             </p>
           </div>
         </div>

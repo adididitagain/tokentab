@@ -113,4 +113,57 @@ test("records local events and builds a private dashboard snapshot", async (cont
   assert.equal(snapshot.summary.requests, 100);
   assert.ok(snapshot.summary.spend > 0);
   assert.ok(snapshot.summary.savings > 0);
+  assert.equal(snapshot.summary.trackedTasks, 0);
+});
+
+test("onboards a local workspace without treating email as provider authorization", async (context) => {
+  const stateDir = await mkdtemp(join(tmpdir(), "tokentab-onboard-"));
+  context.after(() => rm(stateDir, { recursive: true, force: true }));
+  const output = JSON.parse(await run([
+    "onboard", "--email", "dev@example.com", "--workspace", "Private lab", "--json",
+  ], { TOKENTAB_HOME: stateDir }));
+
+  assert.equal(output.profile.email, "dev@example.com");
+  assert.equal(output.profile.workspace, "Private lab");
+  assert.equal(output.providers.find((provider) => provider.provider === "openai").detected, false);
+  assert.ok(output.providers.some((provider) => provider.provider === "universal"));
+});
+
+test("verifies a cheaper model only after paired successful task outcomes", async (context) => {
+  const stateDir = await mkdtemp(join(tmpdir(), "tokentab-efficiency-"));
+  context.after(() => rm(stateDir, { recursive: true, force: true }));
+  const env = { TOKENTAB_HOME: stateDir };
+
+  for (let task = 1; task <= 3; task += 1) {
+    for (const model of ["gpt-5.6-terra", "gemini-3.5-flash-lite"]) {
+      await run([
+        "record", "--project", "Agent eval", "--model", model,
+        "--input", "1000", "--output", "100", "--task", `task-${task}`,
+        "--success", "--attempts", "1", "--duration-ms", "12000",
+        "--quality", "95", "--tests-passed",
+      ], env);
+    }
+  }
+
+  const snapshot = JSON.parse(await run(["dashboard", "--snapshot"], env));
+  const project = snapshot.projects[0];
+  assert.equal(project.recommendationStatus, "verified");
+  assert.equal(project.pairedTasks, 3);
+  assert.equal(project.efficiency.successRate, 100);
+  assert.ok(project.alternativeEfficiency.costPerSuccess < project.efficiency.costPerSuccess);
+  assert.ok(snapshot.summary.verifiedSavings > 0);
+});
+
+test("accepts metadata-only usage from any custom provider", async (context) => {
+  const stateDir = await mkdtemp(join(tmpdir(), "tokentab-custom-"));
+  context.after(() => rm(stateDir, { recursive: true, force: true }));
+  const env = { TOKENTAB_HOME: stateDir };
+  await run([
+    "record", "--project", "Router", "--provider", "groq", "--model", "llama-custom",
+    "--cost", "0.04", "--task", "job-1", "--success", "--attempts", "1",
+  ], env);
+  const snapshot = JSON.parse(await run(["dashboard", "--snapshot"], env));
+  assert.equal(snapshot.providers[0].provider, "groq");
+  assert.equal(snapshot.projects[0].efficiency.tasks, 1);
+  assert.ok(snapshot.discovery.some((provider) => provider.provider === "groq"));
 });

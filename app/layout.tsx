@@ -35,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "TokenTab — Local LLM Cost Dashboard",
     description:
-      "Connect live LLM usage locally, compare provider spend, and find lower-cost model options across OpenAI, Anthropic, and Google.",
+      "Discover provider usage locally and compare quality-adjusted cost per successful task without collecting prompts or responses.",
     icons: {
       icon: "/favicon.png",
       shortcut: "/favicon.png",
@@ -43,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title: "TokenTab — One dashboard for every model bill",
       description:
-        "A local-first dashboard, calculator, and CLI for OpenAI, Anthropic, and Google usage.",
+        "A local-first dashboard for provider spend, anonymous task outcomes, and quality-verified model savings.",
       type: "website",
       images: [{ url: socialImage, width: 1731, height: 909 }],
     },
@@ -51,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title: "TokenTab — One dashboard for every model bill",
       description:
-        "A local-first dashboard, calculator, and CLI for OpenAI, Anthropic, and Google usage.",
+        "A local-first dashboard for provider spend, anonymous task outcomes, and quality-verified model savings.",
       images: [socialImage],
     },
   };

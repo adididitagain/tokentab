@@ -18,7 +18,7 @@
         <nav aria-label="Dashboard navigation">
           <button class="nav-item active" data-view="overview">Overview</button>
           <button class="nav-item" data-view="projects">Projects</button>
-          <button class="nav-item" data-view="optimize">Optimize</button>
+          <button class="nav-item" data-view="optimize">Efficiency</button>
           <button class="nav-item" data-view="connections">Connections</button>
         </nav>
         <div class="topbar-actions">
@@ -50,7 +50,7 @@
 
         <div class="sidebar-footer">
           <span>TokenTab local engine</span>
-          <b id="engine-version">v0.2.0</b>
+          <b id="engine-version">v0.3.0</b>
         </div>
       </aside>
 
@@ -94,9 +94,9 @@
               <div><b id="metric-cache">0%</b><small> cache hit rate</small></div>
             </article>
             <article class="metric-card saving">
-              <span>Possible savings</span>
-              <strong id="metric-savings">$0.00</strong>
-              <div><b id="metric-savings-rate">0%</b><small> price-only opportunity</small></div>
+              <span>Cost / successful task</span>
+              <strong id="metric-cost-success">—</strong>
+              <div><b id="metric-success-rate">—</b><small> observed success rate</small></div>
             </article>
           </div>
 
@@ -137,10 +137,10 @@
             </article>
 
             <article class="panel opportunity-panel">
-              <div class="opportunity-kicker">Top opportunity</div>
+              <div class="opportunity-kicker" id="opportunity-status">Top opportunity</div>
               <h2 id="opportunity-title">Waiting for usage</h2>
               <p id="opportunity-copy">Connect a provider or record local events to unlock recommendations.</p>
-              <div class="opportunity-saving"><span>Potential monthly saving</span><strong id="opportunity-saving">$0</strong></div>
+              <div class="opportunity-saving"><span>Price opportunity</span><strong id="opportunity-saving">$0</strong></div>
               <button type="button" data-jump="optimize">Review recommendation →</button>
             </article>
           </div>
@@ -150,18 +150,33 @@
           <div class="subpage-heading"><span>Projects</span><h1>Spend, attributed.</h1><p>Every connected vendor normalized into one project ledger.</p></div>
           <div class="panel full-table-panel">
             <div class="panel-heading"><div><span>Project ledger</span><b id="project-count">0 active projects</b></div><input id="project-search" type="search" placeholder="Search projects…" /></div>
-            <div class="table-scroll"><table><thead><tr><th>Project</th><th>Provider</th><th>Models</th><th>Requests</th><th>Input</th><th>Output</th><th>Spend</th></tr></thead><tbody id="projects-table"></tbody></table></div>
+            <div class="table-scroll"><table><thead><tr><th>Project</th><th>Provider</th><th>Models</th><th>Tasks</th><th>Success</th><th>Cost / success</th><th>Spend</th></tr></thead><tbody id="projects-table"></tbody></table></div>
           </div>
         </section>
 
         <section class="view" id="view-optimize">
-          <div class="subpage-heading"><span>Optimize</span><h1>Spend less.<br />Keep the workload.</h1><p>Price-only alternatives that preserve context, output and processing requirements.</p></div>
+          <div class="subpage-heading"><span>Efficiency</span><h1>Cheaper only when<br />the work still works.</h1><p>TokenTab compares cost per successful task, retries, latency, tests and quality—without collecting prompts or responses.</p></div>
+          <div class="efficiency-grid">
+            <article><span>Tracked tasks</span><strong id="efficiency-tasks">0</strong><small>metadata-only outcomes</small></article>
+            <article><span>Successful</span><strong id="efficiency-success">—</strong><small id="efficiency-success-copy">waiting for outcomes</small></article>
+            <article><span>Cost / success</span><strong id="efficiency-cost">—</strong><small>observed spend only</small></article>
+            <article><span>Verified switches</span><strong id="efficiency-verified">0</strong><small>paired local evaluations</small></article>
+          </div>
           <div class="recommendations" id="recommendations"></div>
-          <p class="quality-note">TokenTab does not treat model quality as equivalent. Benchmark quality and latency before switching production traffic.</p>
+          <article class="privacy-contract"><b>Privacy contract</b><p>Only outcome metadata is accepted: task ID, success, attempts, duration, tests and score. Raw prompts, responses, messages and code are rejected by the local engine.</p></article>
         </section>
 
         <section class="view" id="view-connections">
-          <div class="subpage-heading"><span>Connections</span><h1>Bring every bill.<br />Keep every key.</h1><p>The local engine reads provider credentials from environment variables. Secrets are never written to TokenTab state.</p></div>
+          <div class="subpage-heading"><span>Connections</span><h1>One setup.<br />Separate consent.</h1><p>Your email labels a private local workspace. Each AI provider still requires its own authorization; TokenTab never treats an email as permission to read another account.</p></div>
+          <article class="onboarding-card">
+            <div class="onboarding-copy"><span>Workspace identity</span><h2>Discover your providers</h2><p>Enter the email used for this workspace. It stays on this machine and is never sent to model providers.</p></div>
+            <form id="onboarding-form">
+              <label>Email<input id="profile-email" type="email" autocomplete="email" placeholder="dev@company.com" required /></label>
+              <label>Workspace<input id="profile-workspace" type="text" autocomplete="organization" placeholder="Acme AI" /></label>
+              <button type="submit">Save &amp; discover →</button>
+              <small>Email identifies the workspace. Provider access remains separately authorized.</small>
+            </form>
+          </article>
           <div class="connection-grid" id="connection-grid"></div>
           <article class="terminal-guide">
             <div class="terminal-title"><span></span><span></span><span></span><b>tokentab — local setup</b></div>
@@ -169,6 +184,8 @@
 <span>$</span> export ANTHROPIC_ADMIN_KEY="…"
 <span>$</span> tokentab connect openai
 <span>$</span> tokentab connect anthropic
+<span>$</span> tokentab record --provider groq --model llama-custom --cost 0.04
+<span>$</span> tokentab record --model gpt-5.6-terra --task eval-42 --success --attempts 1 --tests-passed
 <span>$</span> tokentab dashboard</code></pre>
           </article>
         </section>
