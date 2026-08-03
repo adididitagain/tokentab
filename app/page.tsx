@@ -513,7 +513,8 @@ export default function Home() {
     ],
   );
 
-  const cliCommand = "npx tokentab-ai dashboard";
+  const cliCommand =
+    "npx --yes --package=github:AdityaSBisht/tokentab#v1.0.0 tokentab dashboard";
   const parsedUsage = useMemo(() => parseUsageCsv(usageCsv), [usageCsv]);
   const usageAnalysis = useMemo(
     () => analyzeUsage(parsedUsage.rows),
@@ -608,9 +609,14 @@ export default function Home() {
           <a href="#optimizer">Optimize</a>
           <a href="#cli">CLI</a>
         </nav>
-        <a className="header-cta" href="/dashboard/index.html">
-          <span>Open dashboard</span>
-          <b>Demo</b>
+        <a
+          className="header-cta"
+          href="https://github.com/AdityaSBisht/tokentab"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span>Star on GitHub</span>
+          <b>OSS ↗</b>
         </a>
       </header>
 
@@ -637,11 +643,24 @@ export default function Home() {
             <div className="hero-actions">
               <a href="/dashboard/index.html">Explore live dashboard <span>→</span></a>
               <a href="#cli">Launch from the CLI</a>
+              <a
+                href="https://github.com/AdityaSBisht/tokentab"
+                target="_blank"
+                rel="noreferrer"
+              >
+                View source <span>↗</span>
+              </a>
             </div>
             <div className="hero-proof">
               <span>Keys stay local</span>
               <span>Quality-aware</span>
-              <span>Open source</span>
+              <a
+                href="https://github.com/AdityaSBisht/tokentab"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open source on GitHub ↗
+              </a>
             </div>
           </div>
         </div>
@@ -1170,7 +1189,7 @@ export default function Home() {
               </span>
             </div>
             <p className="terminal-next">
-              <span className="prompt">$</span> npm install tokentab-ai openai
+              <span className="prompt">$</span> npm install https://github.com/AdityaSBisht/tokentab/archive/refs/tags/v1.0.0.tar.gz openai
               <br />
               <span className="prompt">$</span> tokentab eval --file evals.json --models gpt-5.6-terra,claude-sonnet-5 --allow-provider-data
             </p>
@@ -1237,6 +1256,13 @@ export default function Home() {
           <a href="#optimizer">Optimize</a>
           <a href="#cli">CLI</a>
           <a href="#method">Sources</a>
+          <a
+            href="https://github.com/AdityaSBisht/tokentab"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub ↗
+          </a>
         </div>
       </footer>
     </main>

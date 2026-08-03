@@ -1,7 +1,7 @@
 # TokenTab
 
 [![CI](https://github.com/AdityaSBisht/tokentab/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaSBisht/tokentab/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/tokentab-ai)](https://www.npmjs.com/package/tokentab-ai)
+[![release](https://img.shields.io/github/v/release/AdityaSBisht/tokentab)](https://github.com/AdityaSBisht/tokentab/releases/latest)
 [![license](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
 
 **Know what every LLM task costs—and whether the cheaper model still works.**
@@ -38,15 +38,16 @@ It records usage metadata, not prompts or responses.
 Node.js 22.12 or newer:
 
 ```bash
-npx tokentab-ai dashboard
+npx --yes --package=github:AdityaSBisht/tokentab#v1.0.0 tokentab dashboard
 ```
 
 That opens the private dashboard at
 [`http://127.0.0.1:3737`](http://127.0.0.1:3737). No account or email is
-required. Install the CLI globally if preferred:
+required. Until the npm registry release is approved, install the CLI globally
+from the tagged GitHub source archive if preferred:
 
 ```bash
-npm install --global tokentab-ai
+npm install --global https://github.com/AdityaSBisht/tokentab/archive/refs/tags/v1.0.0.tar.gz
 tokentab dashboard
 ```
 
@@ -62,7 +63,7 @@ dashboard launched by the CLI.
 ## Automatic JavaScript tracking
 
 ```bash
-npm install tokentab-ai openai
+npm install https://github.com/AdityaSBisht/tokentab/archive/refs/tags/v1.0.0.tar.gz openai
 ```
 
 ```js
