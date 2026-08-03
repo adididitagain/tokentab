@@ -1189,7 +1189,7 @@ export default function Home() {
               </span>
             </div>
             <p className="terminal-next">
-              <span className="prompt">$</span> npm install https://github.com/AdityaSBisht/tokentab/archive/refs/tags/v1.0.0.tar.gz openai
+              <span className="prompt">$</span> npm install https://github.com/AdityaSBisht/tokentab/releases/download/v1.0.0/tokentab-ai-1.0.0.tgz openai
               <br />
               <span className="prompt">$</span> tokentab eval --file evals.json --models gpt-5.6-terra,claude-sonnet-5 --allow-provider-data
             </p>

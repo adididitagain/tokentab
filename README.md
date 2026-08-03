@@ -47,7 +47,7 @@ required. Until the npm registry release is approved, install the CLI globally
 from the tagged GitHub source archive if preferred:
 
 ```bash
-npm install --global https://github.com/AdityaSBisht/tokentab/archive/refs/tags/v1.0.0.tar.gz
+npm install --global https://github.com/AdityaSBisht/tokentab/releases/download/v1.0.0/tokentab-ai-1.0.0.tgz
 tokentab dashboard
 ```
 
@@ -63,7 +63,7 @@ dashboard launched by the CLI.
 ## Automatic JavaScript tracking
 
 ```bash
-npm install https://github.com/AdityaSBisht/tokentab/archive/refs/tags/v1.0.0.tar.gz openai
+npm install https://github.com/AdityaSBisht/tokentab/releases/download/v1.0.0/tokentab-ai-1.0.0.tgz openai
 ```
 
 ```js
