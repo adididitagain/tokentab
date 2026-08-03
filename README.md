@@ -14,6 +14,10 @@ It records usage metadata, not prompts or responses.
 [Read the privacy contract](docs/PRIVACY.md) ·
 [See the eval format](examples/evals.json)
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/AdityaSBisht/tokentab/main/.github/assets/tokentab-demo.gif" alt="TokenTab comparing LLM API costs and launching its private local dashboard" width="850">
+</p>
+
 ## Why TokenTab
 
 - **One-line instrumentation.** Wrap JavaScript or Python SDK clients and capture
@@ -31,7 +35,7 @@ It records usage metadata, not prompts or responses.
 
 ## Two-minute start
 
-Node.js 20.10 or newer:
+Node.js 22.12 or newer:
 
 ```bash
 npx tokentab-ai dashboard
@@ -48,6 +52,12 @@ tokentab dashboard
 
 The hosted site uses demonstration data. Live usage exists only in the local
 dashboard launched by the CLI.
+
+### Private live dashboard
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/AdityaSBisht/tokentab/main/.github/assets/tokentab-dashboard.gif" alt="TokenTab moving through live spend, project attribution, and quality-aware efficiency views" width="760">
+</p>
 
 ## Automatic JavaScript tracking
 
