@@ -53,6 +53,12 @@ tokentab dashboard
 The hosted site uses demonstration data. Live usage exists only in the local
 dashboard launched by the CLI.
 
+### Private live dashboard
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/AdityaSBisht/tokentab/main/.github/assets/tokentab-dashboard.gif" alt="TokenTab moving through live spend, project attribution, and quality-aware efficiency views" width="760">
+</p>
+
 ## Automatic JavaScript tracking
 
 ```bash
