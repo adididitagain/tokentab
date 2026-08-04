@@ -22,7 +22,7 @@ SDKs, a CLI, GitHub Actions budget gates, and a private local dashboard.
 It does not store prompts or responses. I would especially appreciate feedback
 on the instrumentation API, privacy contract, and quality-gating methodology.
 
-Repository: https://github.com/AdityaSBisht/tokentab
+Repository: https://github.com/adididitagain/tokentab
 
 Live calculator: https://tokentab.adityabisht27006.chatgpt.site
 
@@ -49,7 +49,7 @@ budget gate.
 I would love to know which provider adapter or dashboard export would make it
 useful in your workflow.
 
-GitHub: https://github.com/AdityaSBisht/tokentab
+GitHub: https://github.com/adididitagain/tokentab
 
 ## X / LinkedIn
 
@@ -65,7 +65,7 @@ it finishes the work, so I built TokenTab.
 It is open source, and I would love feedback from developers running multiple
 LLM providers:
 
-https://github.com/AdityaSBisht/tokentab
+https://github.com/adididitagain/tokentab
 
 If TokenTab is useful for your stack, a GitHub star helps more people find it.
 

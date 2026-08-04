@@ -4,7 +4,7 @@ Zero-dependency, metadata-only instrumentation for OpenAI, Anthropic, Gemini,
 and compatible Python clients.
 
 ```bash
-pip install "tokentab-ai @ git+https://github.com/AdityaSBisht/tokentab.git@v1.0.0#subdirectory=python"
+pip install "tokentab-ai @ git+https://github.com/adididitagain/tokentab.git@v1.0.0#subdirectory=python"
 ```
 
 ```python

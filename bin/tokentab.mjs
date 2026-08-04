@@ -756,7 +756,7 @@ async function requestEvalModel(model, input, options = {}) {
       headers: {
         authorization: `Bearer ${key}`,
         "content-type": "application/json",
-        "user-agent": `TokenTab/${version} (https://github.com/AdityaSBisht/tokentab)`,
+        "user-agent": `TokenTab/${version} (https://github.com/adididitagain/tokentab)`,
       },
       body: JSON.stringify({ model: model.id, input, max_output_tokens: maxTokens, store: false }),
     });
@@ -782,7 +782,7 @@ async function requestEvalModel(model, input, options = {}) {
         "x-api-key": key,
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
-        "user-agent": `TokenTab/${version} (https://github.com/AdityaSBisht/tokentab)`,
+        "user-agent": `TokenTab/${version} (https://github.com/adididitagain/tokentab)`,
       },
       body: JSON.stringify({
         model: model.id,
@@ -806,7 +806,7 @@ async function requestEvalModel(model, input, options = {}) {
       headers: {
         "x-goog-api-key": key,
         "content-type": "application/json",
-        "user-agent": `TokenTab/${version} (https://github.com/AdityaSBisht/tokentab)`,
+        "user-agent": `TokenTab/${version} (https://github.com/adididitagain/tokentab)`,
       },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: input }] }],
@@ -988,7 +988,7 @@ async function syncAnthropic(state) {
     headers: {
       "x-api-key": key,
       "anthropic-version": "2023-06-01",
-      "user-agent": `TokenTab/${version} (https://github.com/AdityaSBisht/tokentab)`,
+      "user-agent": `TokenTab/${version} (https://github.com/adididitagain/tokentab)`,
     },
   });
   const nextEvents = [];

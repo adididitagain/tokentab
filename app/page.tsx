@@ -514,7 +514,7 @@ export default function Home() {
   );
 
   const cliCommand =
-    "npx --yes --package=github:AdityaSBisht/tokentab#v1.0.0 tokentab dashboard";
+    "npx --yes --package=github:adididitagain/tokentab#v1.0.0 tokentab dashboard";
   const parsedUsage = useMemo(() => parseUsageCsv(usageCsv), [usageCsv]);
   const usageAnalysis = useMemo(
     () => analyzeUsage(parsedUsage.rows),
@@ -611,7 +611,7 @@ export default function Home() {
         </nav>
         <a
           className="header-cta"
-          href="https://github.com/AdityaSBisht/tokentab"
+          href="https://github.com/adididitagain/tokentab"
           target="_blank"
           rel="noreferrer"
         >
@@ -644,7 +644,7 @@ export default function Home() {
               <a href="/dashboard/index.html">Explore live dashboard <span>→</span></a>
               <a href="#cli">Launch from the CLI</a>
               <a
-                href="https://github.com/AdityaSBisht/tokentab"
+                href="https://github.com/adididitagain/tokentab"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -655,7 +655,7 @@ export default function Home() {
               <span>Keys stay local</span>
               <span>Quality-aware</span>
               <a
-                href="https://github.com/AdityaSBisht/tokentab"
+                href="https://github.com/adididitagain/tokentab"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -1189,7 +1189,7 @@ export default function Home() {
               </span>
             </div>
             <p className="terminal-next">
-              <span className="prompt">$</span> npm install https://github.com/AdityaSBisht/tokentab/releases/download/v1.0.0/tokentab-ai-1.0.0.tgz openai
+              <span className="prompt">$</span> npm install https://github.com/adididitagain/tokentab/releases/download/v1.0.0/tokentab-ai-1.0.0.tgz openai
               <br />
               <span className="prompt">$</span> tokentab eval --file evals.json --models gpt-5.6-terra,claude-sonnet-5 --allow-provider-data
             </p>
@@ -1257,7 +1257,7 @@ export default function Home() {
           <a href="#cli">CLI</a>
           <a href="#method">Sources</a>
           <a
-            href="https://github.com/AdityaSBisht/tokentab"
+            href="https://github.com/adididitagain/tokentab"
             target="_blank"
             rel="noreferrer"
           >

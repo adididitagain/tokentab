@@ -24,8 +24,8 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://tokentab.adityabisht27006.chatgpt.site"
-Repository = "https://github.com/AdityaSBisht/tokentab"
-Issues = "https://github.com/AdityaSBisht/tokentab/issues"
+Repository = "https://github.com/adididitagain/tokentab"
+Issues = "https://github.com/adididitagain/tokentab/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tokentab"]
