@@ -18,10 +18,10 @@
   "homepage": "https://tokentab.adityabisht27006.chatgpt.site",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AdityaSBisht/tokentab.git"
+    "url": "git+https://github.com/adididitagain/tokentab.git"
   },
   "bugs": {
-    "url": "https://github.com/AdityaSBisht/tokentab/issues"
+    "url": "https://github.com/adididitagain/tokentab/issues"
   },
   "files": [
     "bin",

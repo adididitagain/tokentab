@@ -2,7 +2,7 @@
 
 TokenTab 1.x receives security fixes. Please do not open a public issue for a
 suspected vulnerability. Use GitHub's **Report a vulnerability** flow in the
-Security tab of `AdityaSBisht/tokentab` so details remain private until a fix is
+Security tab of `adididitagain/tokentab` so details remain private until a fix is
 available.
 
 Never include API keys, admin keys, prompts, responses, source code, or a real

@@ -1,7 +1,7 @@
 # TokenTab
 
-[![CI](https://github.com/AdityaSBisht/tokentab/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaSBisht/tokentab/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/AdityaSBisht/tokentab)](https://github.com/AdityaSBisht/tokentab/releases/latest)
+[![CI](https://github.com/adididitagain/tokentab/actions/workflows/ci.yml/badge.svg)](https://github.com/adididitagain/tokentab/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/adididitagain/tokentab)](https://github.com/adididitagain/tokentab/releases/latest)
 [![license](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
 
 **Know what every LLM task costs—and whether the cheaper model still works.**
@@ -15,7 +15,7 @@ It records usage metadata, not prompts or responses.
 [See the eval format](examples/evals.json)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/AdityaSBisht/tokentab/main/.github/assets/tokentab-demo.gif" alt="TokenTab comparing LLM API costs and launching its private local dashboard" width="850">
+  <img src="https://raw.githubusercontent.com/adididitagain/tokentab/main/.github/assets/tokentab-demo.gif" alt="TokenTab comparing LLM API costs and launching its private local dashboard" width="850">
 </p>
 
 ## Why TokenTab
@@ -38,7 +38,7 @@ It records usage metadata, not prompts or responses.
 Node.js 22.12 or newer:
 
 ```bash
-npx --yes --package=github:AdityaSBisht/tokentab#v1.0.0 tokentab dashboard
+npx --yes --package=github:adididitagain/tokentab#v1.0.0 tokentab dashboard
 ```
 
 That opens the private dashboard at
@@ -47,7 +47,7 @@ required. Until the npm registry release is approved, install the CLI globally
 from the tagged GitHub source archive if preferred:
 
 ```bash
-npm install --global https://github.com/AdityaSBisht/tokentab/releases/download/v1.0.0/tokentab-ai-1.0.0.tgz
+npm install --global https://github.com/adididitagain/tokentab/releases/download/v1.0.0/tokentab-ai-1.0.0.tgz
 tokentab dashboard
 ```
 
@@ -57,13 +57,13 @@ dashboard launched by the CLI.
 ### Private live dashboard
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/AdityaSBisht/tokentab/main/.github/assets/tokentab-dashboard.gif" alt="TokenTab moving through live spend, project attribution, and quality-aware efficiency views" width="760">
+  <img src="https://raw.githubusercontent.com/adididitagain/tokentab/main/.github/assets/tokentab-dashboard.gif" alt="TokenTab moving through live spend, project attribution, and quality-aware efficiency views" width="760">
 </p>
 
 ## Automatic JavaScript tracking
 
 ```bash
-npm install https://github.com/AdityaSBisht/tokentab/releases/download/v1.0.0/tokentab-ai-1.0.0.tgz openai
+npm install https://github.com/adididitagain/tokentab/releases/download/v1.0.0/tokentab-ai-1.0.0.tgz openai
 ```
 
 ```js
@@ -89,7 +89,7 @@ used when present, otherwise TokenTab still tracks tokens and outcomes.
 ## Automatic Python tracking
 
 ```bash
-pip install "tokentab-ai @ git+https://github.com/AdityaSBisht/tokentab.git@v1.0.0#subdirectory=python"
+pip install "tokentab-ai @ git+https://github.com/adididitagain/tokentab.git@v1.0.0#subdirectory=python"
 ```
 
 ```python
