@@ -18,12 +18,40 @@ async function ingestionServer(context) {
   return { payloads, endpoint: `http://127.0.0.1:${port}/api/ingest` };
 }
 
-test("normalizes usage from OpenAI, Anthropic, and Gemini responses", () => {
+test("normalizes usage from OpenAI, OpenRouter, Anthropic, Groq, Together and Gemini responses", () => {
   const openai = normalizeResponse({ model: "gpt-5.6-sol", usage: { input_tokens: 100, input_tokens_details: { cached_tokens: 40 }, output_tokens: 20 } });
   const anthropic = normalizeResponse({ model: "claude-sonnet-5", usage: { input_tokens: 80, cache_read_input_tokens: 30, output_tokens: 12 } });
   const google = normalizeResponse({ modelVersion: "gemini-3.1-pro-preview", usageMetadata: { promptTokenCount: 70, cachedContentTokenCount: 20, candidatesTokenCount: 9 } });
-  assert.deepEqual([openai.provider, anthropic.provider, google.provider], ["openai", "anthropic", "google"]);
-  assert.deepEqual([openai.cached_tokens, anthropic.cached_tokens, google.cached_tokens], [40, 30, 20]);
+  const openrouter = normalizeResponse({ model: "openai/gpt-4o-mini", usage: { prompt_tokens: 194, prompt_tokens_details: { cached_tokens: 10 }, completion_tokens: 2, cost: 0.95 } }, {}, { provider: "openrouter" });
+  const groq = normalizeResponse({ model: "llama-3.3-70b-versatile", usage: { input_tokens: 82, input_tokens_details: { cached_tokens: 17 }, output_tokens: 266 } }, {}, { provider: "groq" });
+  const together = normalizeResponse({ model: "Qwen/Qwen3.5-9B", usage: { prompt_tokens: 123, completion_tokens: 103 } }, {}, { provider: "together" });
+
+  assert.deepEqual([openai.provider, anthropic.provider, google.provider, openrouter.provider, groq.provider, together.provider], ["openai", "anthropic", "google", "openrouter", "groq", "together"]);
+  assert.deepEqual([openai.cached_tokens, anthropic.cached_tokens, google.cached_tokens, openrouter.cached_tokens, groq.cached_tokens], [40, 30, 20, 10, 17]);
+  // no cached tokens for Together
+  assert.deepEqual([together.input_tokens, together.output_tokens], [123, 103]);
+});
+test("uses provider-reported cost when available", () => {
+  const openrouter = normalizeResponse({ model: "openai/gpt-4o-mini", usage: { prompt_tokens: 194, completion_tokens: 2, cost: 0.95 } }, {}, { provider: "openrouter" });
+  const groq = normalizeResponse({ model: "llama-3.3-70b-versatile", usage: { input_tokens: 82, output_tokens: 266 } }, {}, { provider: "groq" });
+  const together = normalizeResponse({ model: "Qwen/Qwen3.5-9B", usage: { prompt_tokens: 123, completion_tokens: 123 } }, {}, { provider: "together" });
+
+  assert.deepEqual([openrouter.cost_usd, groq.cost_usd, together.cost_usd], [0.95, null, null]);
+});
+
+test("falls back to custom for ambiguous models without an explicit provider", () => {
+  const result = normalizeResponse({model: "Qwen/Qwen3.5-9B", usage: {}, });
+
+  assert.equal(result.provider, "custom");
+});
+
+test("the same ambiguous model can belong to different providers", () => {
+  const model = "Qwen/Qwen3.5-9B";
+
+  const groq = normalizeResponse({ model, usage: {} }, {}, { provider: "groq" });
+  const together = normalizeResponse({ model, usage: {} }, {}, { provider: "together" });
+
+  assert.deepEqual([groq.provider, together.provider], ["groq", "together"]);
 });
 
 test("instruments an SDK client without retaining prompts", async (context) => {
