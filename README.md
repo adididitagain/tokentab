@@ -1,5 +1,9 @@
 # TokenTab
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/adididitagain/tokentab/main/.github/assets/tokentab-demo.gif" alt="TokenTab comparing LLM API costs and launching its private local dashboard" width="850">
+</p>
+
 [![CI](https://github.com/adididitagain/tokentab/actions/workflows/ci.yml/badge.svg)](https://github.com/adididitagain/tokentab/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/adididitagain/tokentab)](https://github.com/adididitagain/tokentab/releases/latest)
 [![license](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
@@ -13,10 +17,6 @@ It records usage metadata, not prompts or responses.
 [Try the web calculator](https://tokentab-mu.vercel.app) ·
 [Read the privacy contract](docs/PRIVACY.md) ·
 [See the eval format](examples/evals.json)
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/adididitagain/tokentab/main/.github/assets/tokentab-demo.gif" alt="TokenTab comparing LLM API costs and launching its private local dashboard" width="850">
-</p>
 
 ## Why TokenTab
 
