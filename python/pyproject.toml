@@ -23,7 +23,7 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://tokentab.adityabisht27006.chatgpt.site"
+Homepage = "https://tokentab-mu.vercel.app"
 Repository = "https://github.com/adididitagain/tokentab"
 Issues = "https://github.com/adididitagain/tokentab/issues"
 

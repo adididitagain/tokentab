@@ -10,7 +10,7 @@ TokenTab is a fast, local-first cost calculator, live token tracker, quality gat
 CLI, and browser dashboard for OpenAI, Anthropic, Gemini, and custom providers.
 It records usage metadata, not prompts or responses.
 
-[Try the web calculator](https://tokentab.adityabisht27006.chatgpt.site) ·
+[Try the web calculator](https://tokentab-mu.vercel.app) ·
 [Read the privacy contract](docs/PRIVACY.md) ·
 [See the eval format](examples/evals.json)
 
