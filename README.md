@@ -225,3 +225,8 @@ reproducible improvements are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md),
 the [code of conduct](CODE_OF_CONDUCT.md), and [security policy](SECURITY.md).
 
 MIT licensed.
+
+
+## Expand community-maintained pricing coverage
+
+Documentation reference and guidelines for #4.
